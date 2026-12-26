@@ -22,6 +22,12 @@ Version numbers follow `MAJOR.MINOR.PATCH`. No version has been published as a d
 - Quit is always the last item in the menu.
 - Fewer menu updates when nothing has changed.
 
+### Fixed
+- A long disk name ends with "…" and no longer hides the Time Machine and read-only labels.
+- Free space is aligned to the right.
+- The LAB build shows notifications and launch at login as unavailable.
+- Menu bar tooltips follow the system language.
+
 ## 1.1.0 – October 2026
 
 Private build.

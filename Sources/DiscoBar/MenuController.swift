@@ -16,6 +16,7 @@ final class MenuController: NSObject, NSMenuDelegate {
     private var iconCache: [String: NSImage] = [:]
     private var rowViews: [String: VolumeRowView] = [:]   // righe dei volumi nel menu corrente
     private var shownLayout: [String] = []                // struttura del menu mostrato (id|tipo)
+    private let labTitle = "DiscoBar LAB · " + tr("sola lettura", "read-only")
 
     deinit {
         resourceMonitor.stop()
@@ -31,7 +32,7 @@ final class MenuController: NSObject, NSMenuDelegate {
         statusItem.menu = menu
         statusItem.button?.image = NSImage(systemSymbolName: "internaldrive", accessibilityDescription: "DiscoBar")
         statusItem.button?.imagePosition = .imageLeading
-        if AppMode.isLab { statusItem.button?.toolTip = "DiscoBar LAB · sola lettura" }
+        if AppMode.isLab { statusItem.button?.toolTip = labTitle }
 
         // Aggiornamento a eventi: nessun polling per mount/unmount/rinomina/risveglio.
         let nc = NSWorkspace.shared.notificationCenter
@@ -120,7 +121,7 @@ final class MenuController: NSObject, NSMenuDelegate {
         guard let button = statusItem.button else { return }
         guard let v = titleVolume else {
             button.attributedTitle = NSAttributedString(string: AppMode.isLab ? " LAB" : "")
-            button.toolTip = AppMode.isLab ? "DiscoBar LAB · nessun volume" : nil
+            button.toolTip = AppMode.isLab ? "DiscoBar LAB · " + tr("nessun volume", "no volumes") : nil
             return
         }
         var attrs: [NSAttributedString.Key: Any] = [
@@ -129,7 +130,7 @@ final class MenuController: NSObject, NSMenuDelegate {
         if v.isLow { attrs[.foregroundColor] = NSColor.systemRed }
         button.attributedTitle = NSAttributedString(
             string: (AppMode.isLab ? " LAB · " : " ") + Fmt.bytes(v.free), attributes: attrs)
-        button.toolTip = (AppMode.isLab ? "DiscoBar LAB · sola lettura\n" : "") + tooltip(v)
+        button.toolTip = (AppMode.isLab ? labTitle + "\n" : "") + tooltip(v)
     }
 
     private func tooltip(_ v: VolumeInfo) -> String {
@@ -164,7 +165,7 @@ final class MenuController: NSObject, NSMenuDelegate {
         menu.removeAllItems()
         rowViews.removeAll()
         if AppMode.isLab {
-            menu.addItem(header("DiscoBar LAB · " + tr("sola lettura", "read-only")))
+            menu.addItem(header(labTitle))
             menu.addItem(.separator())
         }
         shownLayout = layout(volumes)
@@ -230,6 +231,7 @@ final class MenuController: NSObject, NSMenuDelegate {
     private func settingsItem() -> NSMenuItem {
         let root = NSMenuItem(title: tr("Impostazioni", "Settings"), action: nil, keyEquivalent: "")
         let sub = NSMenu()
+        sub.autoenablesItems = false   // altrimenti AppKit riattiva le voci con isEnabled = false
 
         let unitRoot = NSMenuItem(title: tr("Unità di misura", "Units"), action: nil, keyEquivalent: "")
         let unitMenu = NSMenu()
@@ -254,12 +256,19 @@ final class MenuController: NSObject, NSMenuDelegate {
         lowRoot.submenu = lowMenu
         sub.addItem(lowRoot)
 
+        // Stessa condizione di LowSpaceMonitor. La preferenza salvata non cambia.
+        let unavailable = AppMode.isLab || Bundle.main.bundleURL.pathExtension != "app"
         let notif = makeItem(tr("Notifiche", "Notifications"), #selector(toggleNotifications))
-        notif.state = Settings.notificationsEnabled ? .on : .off
+        if unavailable {
+            notif.isEnabled = false
+            notif.toolTip = tr("Non disponibile nel laboratorio", "Unavailable in the lab")
+        } else {
+            notif.state = Settings.notificationsEnabled ? .on : .off
+        }
         sub.addItem(notif)
 
         let login = makeItem(tr("Apri al login", "Launch at Login"), #selector(toggleLogin))
-        if AppMode.isLab || Bundle.main.bundleURL.pathExtension != "app" {
+        if unavailable {
             login.isEnabled = false
             login.toolTip = tr("Non disponibile nel laboratorio", "Unavailable in the lab")
         } else {
@@ -435,7 +444,7 @@ final class MenuController: NSObject, NSMenuDelegate {
     private func unmount(_ v: VolumeInfo, wholeDisk: Bool, completion: @escaping (Error?) -> Void) {
         guard !AppMode.isLab else {
             completion(NSError(domain: "DiscoBar.LAB", code: 1,
-                               userInfo: [NSLocalizedDescriptionKey: "Espulsione disabilitata nel LAB"]))
+                               userInfo: [NSLocalizedDescriptionKey: tr("Espulsione disabilitata nel LAB", "Ejection disabled in the LAB build")]))
             return
         }
         // Fail closed in *every* build, including accidental DISCOBAR_PRODUCTION:

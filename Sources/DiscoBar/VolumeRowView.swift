@@ -15,6 +15,7 @@ final class VolumeRowView: NSView {
     private let check = NSImageView()
     private let iconButton = NSButton()
     private let nameLabel = NSTextField(labelWithString: "")
+    private let tagLabel = NSTextField(labelWithString: "")    // Time Machine / sola lettura
     private let infoLabel = NSTextField(labelWithString: "")
     private let ejectButton = NSButton()
 
@@ -41,12 +42,11 @@ final class VolumeRowView: NSView {
         iconButton.toolTip = tr("Mostra questo disco nella barra dei menu", "Show this disk in the menu bar")
         addSubview(iconButton)
 
-        nameLabel.frame = NSRect(x: 46, y: 4, width: 140, height: 16)
-        nameLabel.cell?.lineBreakMode = .byTruncatingTail
+        // Posizioni e larghezze dei testi: layoutLabels().
+        nameLabel.lineBreakMode = .byTruncatingTail
         addSubview(nameLabel)
-
-        infoLabel.frame = NSRect(x: 188, y: 4, width: 138, height: 16)
-        infoLabel.alignment = .right
+        tagLabel.font = .systemFont(ofSize: 10)
+        addSubview(tagLabel)
         addSubview(infoLabel)
 
         ejectButton.frame = NSRect(x: 332, y: 2, width: 20, height: 20)
@@ -84,16 +84,14 @@ final class VolumeRowView: NSView {
         iconButton.image = icon
 
         // Nome (+ etichetta secondaria per Time Machine / sola lettura)
-        let nameFont = NSFont.systemFont(ofSize: 13, weight: selected ? .semibold : .regular)
-        let name = NSMutableAttributedString(string: v.name, attributes: [.font: nameFont, .foregroundColor: primary])
+        nameLabel.font = .systemFont(ofSize: 13, weight: selected ? .semibold : .regular)
+        nameLabel.textColor = primary
+        nameLabel.stringValue = v.name
         var tags: [String] = []
         if v.isTimeMachine { tags.append("Time Machine") }
         if v.isReadOnly { tags.append(tr("sola lettura", "read-only")) }
-        if !tags.isEmpty {
-            name.append(NSAttributedString(string: "  " + tags.joined(separator: " · "),
-                                           attributes: [.font: NSFont.systemFont(ofSize: 10), .foregroundColor: secondary]))
-        }
-        nameLabel.attributedStringValue = name
+        tagLabel.textColor = secondary
+        tagLabel.stringValue = tags.joined(separator: " · ")
 
         // Spazio libero + percentuale
         let big = NSFont.monospacedDigitSystemFont(ofSize: 13, weight: .regular)
@@ -103,10 +101,29 @@ final class VolumeRowView: NSView {
         info.append(NSAttributedString(string: "  " + percentFree(v) + " " + tr("libero", "free"),
                                        attributes: [.font: small, .foregroundColor: low ? alert : secondary]))
         infoLabel.attributedStringValue = info
+        layoutLabels()
 
         ejectButton.isHidden = AppMode.isLab || !UnmountAuthorizationPolicy.runtimeCertified
             || !v.isEjectable || v.timeMachineProtection.blocksEjection || v.isStartup || v.kind == .local
         ejectButton.contentTintColor = hovered ? .selectedMenuItemTextColor : .secondaryLabelColor
+    }
+
+    /// Spazio libero allineato a destra, etichetta subito dopo il nome.
+    /// Se manca posto si accorcia solo il nome: etichetta e spazio libero restano interi.
+    private func layoutLabels() {
+        func width(_ label: NSTextField) -> CGFloat {
+            label.stringValue.isEmpty ? 0 : ceil(label.cell?.cellSize.width ?? 0)
+        }
+        // Dove l'espulsione è disabilitata nessuna riga ha il pulsante ⏏: il suo spazio serve al testo.
+        let ejectPossible = !AppMode.isLab && UnmountAuthorizationPolicy.runtimeCertified
+        let left: CGFloat = 46, right: CGFloat = ejectPossible ? 326 : 346
+        let infoWidth = width(infoLabel), tagWidth = width(tagLabel)
+        let nameWidth = max(0, min(width(nameLabel), right - infoWidth - tagWidth - left))
+
+        nameLabel.frame = NSRect(x: left, y: 4, width: nameWidth, height: 16)
+        // 3 punti più in basso: stessa linea di base del nome, che ha un carattere più grande.
+        tagLabel.frame = NSRect(x: left + nameWidth, y: 1, width: tagWidth, height: 16)
+        infoLabel.frame = NSRect(x: right - infoWidth, y: 4, width: infoWidth, height: 16)
     }
 
     private func percentFree(_ v: VolumeInfo) -> String {
