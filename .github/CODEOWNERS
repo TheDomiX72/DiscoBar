@@ -1,0 +1,17 @@
+# Ejection and disk identification: always reviewed by the maintainer.
+/Sources/DiscoBar/UnmountAuthorizationPolicy.swift   @TheDomiX72
+/Sources/DiscoBar/EjectionSafetyPolicy.swift         @TheDomiX72
+/Sources/DiscoBar/PhysicalEjectionPolicy.swift       @TheDomiX72
+/Sources/DiscoBar/APFSRolePolicy.swift               @TheDomiX72
+/Sources/DiscoBar/APFSPhysicalStorePolicy.swift      @TheDomiX72
+/Sources/DiscoBar/APFSContainerTopologyPolicy.swift  @TheDomiX72
+/Sources/DiscoBar/PhysicalStoreParentPolicy.swift    @TheDomiX72
+/Sources/DiscoBar/DiskPartitionInventoryPolicy.swift @TheDomiX72
+/Sources/DiscoBar/VolumeScanner.swift                @TheDomiX72
+/Sources/DiscoBar/VolumeRowView.swift                @TheDomiX72
+/Sources/DiscoBar/MenuController.swift               @TheDomiX72
+/Sources/DiscoBar/Support.swift                      @TheDomiX72
+/Tests/                                              @TheDomiX72
+/scripts/                                            @TheDomiX72
+/docs/SAFETY.md                                      @TheDomiX72
+/.github/                                            @TheDomiX72

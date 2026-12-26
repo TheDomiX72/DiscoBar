@@ -1,0 +1,17 @@
+.DS_Store
+.build/
+build/
+.swiftpm/
+*.app/
+*.dmg
+*.xcarchive
+*.ipa
+*.log
+
+# Apple certificates, keys and profiles: never commit them
+*.p8
+*.p12
+*.cer
+*.mobileprovision
+*.provisionprofile
+.env

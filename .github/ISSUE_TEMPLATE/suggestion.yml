@@ -1,0 +1,17 @@
+name: Suggestion or question
+description: An idea, an improvement or something unclear
+body:
+  - type: markdown
+    attributes:
+      value: |
+        English or Italian. Ejection is disabled on purpose: read `docs/SAFETY.md` before asking to enable it.
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do or know?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Do you have a solution in mind?
