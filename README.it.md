@@ -6,14 +6,16 @@ Lo spazio libero di tutti i dischi collegati al Mac, nella barra dei menu.
 
 [English](README.md) · Italiano
 
-> **L'espulsione dei dischi è disabilitata.** Resta spenta in ogni build, compresa la release, finché DiscoBar non potrà dimostrare quale disco fisico sta per toccare. [Perché, e che cosa manca](docs/SAFETY.md) (in inglese). Ogni aiuto è benvenuto.
+> **L'espulsione è prudente per scelta.** DiscoBar controlla che cosa contiene il disco fisico subito prima di agire, non forza mai e non espelle mai un disco che contiene anche un backup di Time Machine. Quando non riesce a controllare, rifiuta e spiega perché. [Come decide](docs/SAFETY.md) (in inglese).
+>
+> Finora è stata provata su immagini disco APFS, HFS+ ed exFAT e su una scheda SD ext4. Restano da provare dischi USB, dischi Time Machine reali e volumi di rete.
 
-<p align="center"><img src="docs/menu-it.png" width="408" alt="Menu di DiscoBar con cinque dischi di esempio, divisi in locali, esterni e di rete. Backup ha l'etichetta Time Machine, Viaggi è in rosso con il 4% libero e la voce Espelli tutti i dischi esterni è disattivata."></p>
+<p align="center"><img src="docs/menu-it.png" width="408" alt="Menu di DiscoBar con cinque dischi di esempio, divisi in locali, esterni e di rete. Backup ha l'etichetta Time Machine, Viaggi è in rosso con il 4% libero. I dischi esterni e di rete hanno il pulsante di espulsione, tranne Backup."></p>
 <p align="center"><em>DiscoBar con dischi di esempio: nomi e dimensioni sono inventati.</em></p>
 
 ## Stato
 
-DiscoBar è in sviluppo. Non c'è ancora un'app da scaricare: si compila dai sorgenti. La build predefinita è in sola lettura.
+DiscoBar è in sviluppo. Non c'è ancora un'app da scaricare: si compila dai sorgenti.
 
 ## Che cosa fa
 
@@ -22,6 +24,7 @@ DiscoBar è in sviluppo. Non c'è ancora un'app da scaricare: si compila dai sor
 - Tiene in vista nella barra dei menu un volume a tua scelta.
 - Colora il valore di rosso quando lo spazio libero scende sotto una soglia: 5, 10, 15 o 20%.
 - Etichetta i volumi Time Machine e avvisa quando non ha potuto verificarne uno.
+- Espelle dischi esterni, immagini disco, dischi ottici e volumi di rete, uno alla volta o tutti insieme.
 - Mostra CPU, memoria e tempo di attività propri in fondo al menu.
 - È in italiano e in inglese, secondo la lingua del sistema.
 
@@ -39,15 +42,15 @@ open build/DiscoBar.app
 
 DiscoBar si avvia dalla cartella `build` e non va messa in `/Applications`. Per chiuderla scegli **Esci** dal suo menu.
 
-| | Predefinita (sola lettura) | Release (`DISCOBAR_RELEASE=1`) |
+| | Predefinita | Release (`DISCOBAR_RELEASE=1`) |
 |---|---|---|
-| Espulsione | Disabilitata | Disabilitata |
+| Espulsione | Attiva | Attiva |
 | Notifiche di spazio in esaurimento | Disabilitate | Attive, mai provate |
 | Apertura al login | Disabilitata | Attiva, mai provata |
 | Firma | Ad hoc, per il proprio Mac | Richiede un certificato Developer ID |
 | App | `build/DiscoBar.app` | `build/release/DiscoBar.app` |
 
-Le due build non condividono le impostazioni. Quella predefinita riporta "sola lettura" in cima al menu.
+Le due build non condividono le impostazioni.
 
 ## Come si usa
 
@@ -56,26 +59,30 @@ Le due build non condividono le impostazioni. Quella predefinita riporta "sola l
 | Clic sull'icona nella barra dei menu | Apre l'elenco dei volumi |
 | Clic sull'icona di un disco nella sua riga | Mostra quel disco nella barra dei menu |
 | Clic sul resto della riga | Apre il volume nel Finder |
+| Clic su ⏏ | Espelle tutto il disco. Se contiene altri volumi, DiscoBar li elenca e chiede conferma |
+| ⌥-clic su ⏏ | Smonta solo quel volume; il disco resta collegato |
+| **Espelli tutti i dischi esterni** | Elenca i dischi e chiede conferma, poi li espelle uno alla volta. I volumi di rete sono esclusi |
 | Puntatore fermo su una riga | Mostra spazio libero e totale, percentuale usata ed eventuale stato Time Machine |
 | **Impostazioni** | Unità, soglia di avviso, notifiche, apertura al login, versione |
 
 ## Limiti noti
 
-- **L'espulsione è disabilitata**, anche nella release. La voce di menu si vede ma non è attiva.
+- **L'espulsione non è ancora stata provata su dischi USB fisici, dischi Time Machine reali e volumi di rete.** È stata provata su immagini disco APFS, HFS+ ed exFAT e su una scheda SD in formato ext4, con un driver di terze parti.
+- **Alcuni dischi vengono rifiutati di proposito**: volumi RAID, Fusion e Xsan, e dischi con una partizione non montata che è HFS+ o di tipo sconosciuto. Per questi si usa il Finder.
 - **Le notifiche non sono mai state provate.** La build predefinita le disattiva nel codice.
 - **La release non è mai stata provata**: ne è stato controllato solo il codice, senza avviarla.
 - **I 15 test XCTest non sono mai stati eseguiti.** Richiedono Xcode completo. I controlli di `test_static.sh` vengono eseguiti, ma riguardano la logica di decisione, non il menu né la lettura dei dischi.
 - **Provata su un solo Mac**, con Apple Silicon. Mac Intel e altre versioni di macOS non sono stati provati.
 - **Non esiste un'app firmata o notarizzata.**
-- **Il riconoscimento di Time Machine è stato verificato su dischi reali solo con volumi APFS e ottici.** HFS+, exFAT, immagini disco e volumi di rete sono coperti solo dai controlli automatici.
-- **Due dischi clonati possono essere confusi.** Se hanno lo stesso UUID di volume, un clic su uno può aprire l'altro.
+- **Il riconoscimento di Time Machine è stato verificato su volumi reali APFS, ottici ed ext4, e su immagini disco APFS, HFS+ ed exFAT.** Dischi fisici HFS+ ed exFAT, dischi Time Machine reali, altri formati e volumi di rete sono coperti solo dai controlli automatici.
+- **Due dischi clonati non si possono espellere finché sono collegati entrambi.** Due volumi con lo stesso UUID sono elencati separatamente, ma DiscoBar rifiuta di espellerli.
 - **L'accessibilità non è verificata.** Le righe dei dischi rispondono al mouse; VoiceOver e uso da tastiera non sono stati controllati.
 - **L'uso prolungato non è stato misurato.** La memoria si è stabilizzata a circa 76 MiB in una prova di 15 minuti.
 - **Le unità binarie sono ancora indicate come "GB"**, non "GiB".
 
 ## Contribuire
 
-Issue e pull request sono benvenute in italiano o in inglese. Si comincia da [CONTRIBUTING.md](CONTRIBUTING.md). Il punto in cui serve più aiuto è l'elenco dei [requisiti di sicurezza mancanti](docs/SAFETY.md#what-is-needed-to-enable-ejection).
+Issue e pull request sono benvenute in italiano o in inglese. Si comincia da [CONTRIBUTING.md](CONTRIBUTING.md). Le modifiche all'espulsione seguono le [regole di sicurezza](docs/SAFETY.md).
 
 I documenti seguenti sono in inglese:
 

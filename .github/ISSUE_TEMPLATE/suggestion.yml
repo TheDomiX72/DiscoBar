@@ -4,7 +4,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        English or Italian. Ejection is disabled on purpose: read `docs/SAFETY.md` before asking to enable it.
+        English or Italian. Some disks are never ejected on purpose: `docs/SAFETY.md` explains which ones and why.
   - type: textarea
     id: need
     attributes:

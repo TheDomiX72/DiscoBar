@@ -16,7 +16,7 @@ DiscoBar has a single maintainer. There is no guaranteed response time and no re
 
 Especially important:
 
-- any way to unmount or eject a disk, or to get around the [safety barriers](docs/SAFETY.md);
+- any way to eject a disk that should be blocked, to force an ejection, or to get around the [safety checks](docs/SAFETY.md);
 - a Time Machine disk reported as not protected when it should be protected or unknown;
 - commands or paths that a volume name or a disk could influence;
 - personal data leaving the Mac. DiscoBar is not meant to send anything over the network.

@@ -1,12 +1,25 @@
 import Foundation
 
 // MARK: - Localizzazione minimale (IT / EN) senza bundle di risorse
-private let isItalian = (Locale.preferredLanguages.first ?? "en").hasPrefix("it")
-func tr(_ it: String, _ en: String) -> String { isItalian ? it : en }
+func tr(_ it: String, _ en: String) -> String { AppLanguage.isItalian ? it : en }
+
+enum AppLanguage {
+    /// Italiano solo se è la prima lingua del Mac, o quella scelta per l'app; altrimenti inglese.
+    static let isItalian = (Locale.preferredLanguages.first ?? "en").hasPrefix("it")
+
+    /// Applica la stessa scelta ai messaggi di macOS, che altrimenti userebbe l'italiano anche come seconda
+    /// lingua di un Mac in francese. Va chiamata prima di AppKit. Vale solo in memoria: non salva nulla.
+    static func applyToSystemMessages() {
+        var arguments = UserDefaults.standard.volatileDomain(forName: UserDefaults.argumentDomain)
+        arguments["AppleLanguages"] = [isItalian ? "it" : "en"]
+        UserDefaults.standard.setVolatileDomain(arguments, forName: UserDefaults.argumentDomain)
+    }
+}
 
 // MARK: - Build predefinita / release
-// `isLab` è vero nella build predefinita, in sola lettura. È deciso in compilazione:
-// un Info.plist alterato da solo non può abilitare le azioni rischiose.
+// `isLab` è vero nella build predefinita, che non ha una firma Developer ID: notifiche e
+// apertura al login non sono disponibili. È deciso in compilazione, non da Info.plist.
+// L'espulsione non dipende dalla build: la decide EjectionPolicy.
 enum AppMode {
     static let isLab: Bool = {
         #if DISCOBAR_PRODUCTION

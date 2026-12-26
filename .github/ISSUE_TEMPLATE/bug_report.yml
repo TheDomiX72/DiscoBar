@@ -40,7 +40,7 @@ body:
     attributes:
       label: Build
       options:
-        - Default (read-only)
+        - Default
         - Release
     validations:
       required: true

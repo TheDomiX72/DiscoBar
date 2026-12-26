@@ -1,4 +1,11 @@
 # Ejection and disk identification: always reviewed by the maintainer.
+/Sources/DiscoBar/EjectionPolicy.swift               @TheDomiX72
+/Sources/DiscoBar/EjectionMessages.swift             @TheDomiX72
+/Sources/DiscoBar/Ejector.swift                      @TheDomiX72
+/Sources/DiscoBar/Ejector+System.swift               @TheDomiX72
+/Sources/DiscoBar/DiskSnapshot.swift                 @TheDomiX72
+/Sources/DiscoBar/DiskProbe+System.swift             @TheDomiX72
+/Sources/DiscoBar/SystemReport.swift                 @TheDomiX72
 /Sources/DiscoBar/UnmountAuthorizationPolicy.swift   @TheDomiX72
 /Sources/DiscoBar/EjectionSafetyPolicy.swift         @TheDomiX72
 /Sources/DiscoBar/PhysicalEjectionPolicy.swift       @TheDomiX72

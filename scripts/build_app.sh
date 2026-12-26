@@ -18,7 +18,7 @@ fi
 
 # Same app name, separate folders: neither build overwrites the other.
 if [[ "$DISCOBAR_RELEASE" == 0 ]]; then
-  KIND="default, read-only"
+  KIND="default"
   OUT="build"
   SIGN="-"
   BUILD_FLAGS=(-Xswiftc -Osize)
