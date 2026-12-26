@@ -463,4 +463,5 @@ check(tmutilReport(["Destinations": [["Kind": "Network", "URL": 3]]]) == nil, "t
 check(tmutilReport(["Destinations": [["Kind": "Nuovo"]]])?.networkURLs == [""]
     && tmutilReport(["Destinations": [["Kind": "Nuovo", "MountPoint": "/Volumes/A"]]])?.networkURLs == [], "tmutil unknown unmounted destination counts as network")
 
+runMenuStateTests()
 runEjectionTests()

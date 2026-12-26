@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Read-only local build by default. Explicit Developer ID required for release.
+# Local ad hoc build by default. Explicit Developer ID required for release.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -21,21 +21,19 @@ if [[ "$DISCOBAR_RELEASE" == 0 ]]; then
   KIND="default"
   OUT="build"
   SIGN="-"
-  BUILD_FLAGS=(-Xswiftc -Osize)
 else
   KIND="release"
   OUT="build/release"
   SIGN="$CODESIGN_IDENTITY"
-  BUILD_FLAGS=(-Xswiftc -D -Xswiftc DISCOBAR_PRODUCTION)
 fi
 APP="$OUT/DiscoBar.app"
 VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)"
 printf 'DiscoBar %s (%s)\n' "$VERSION" "$KIND"
 
-swift build -c release --arch arm64 --scratch-path "$OUT/.swift-arm64" -Xswiftc -Osize "${BUILD_FLAGS[@]}"
+swift build -c release --arch arm64 --scratch-path "$OUT/.swift-arm64" -Xswiftc -Osize
 ARM_BIN="$(swift build -c release --arch arm64 --scratch-path "$OUT/.swift-arm64" --show-bin-path)/DiscoBar"
 if [[ "$UNIVERSAL" == 1 ]]; then
-  swift build -c release --arch x86_64 --scratch-path "$OUT/.swift-x86_64" -Xswiftc -Osize "${BUILD_FLAGS[@]}"
+  swift build -c release --arch x86_64 --scratch-path "$OUT/.swift-x86_64" -Xswiftc -Osize
   INTEL_BIN="$(swift build -c release --arch x86_64 --scratch-path "$OUT/.swift-x86_64" --show-bin-path)/DiscoBar"
 fi
 

@@ -21,6 +21,8 @@ Version numbers follow `MAJOR.MINOR.PATCH`. No version has been published as a d
 - A confirmation that lists the other volumes on the same disk, and the disks in Eject All. Unmounted service partitions are checked but not listed.
 - When a disk is in use, the message names the app that uses it. If macOS does not say which one, it suggests closing open files.
 - Progress and result of an ejection in the menu bar.
+- Notifications and launch at login in the default build too. Both are off until you turn them on, and their check marks show the real macOS state.
+- A second copy opened from another folder says that DiscoBar is already open, then closes.
 - DiscoBar's own CPU, memory and uptime at the bottom of the menu.
 - Read-only scripts to inspect disks, partitions and APFS containers.
 - Privacy manifest, plus a signing and notarization script that has not been tested yet.
@@ -34,7 +36,6 @@ Version numbers follow `MAJOR.MINOR.PATCH`. No version has been published as a d
 - A long disk name ends with "…" and no longer hides the Time Machine and read-only labels.
 - Free space is aligned to the right.
 - Two cloned disks have separate rows: a click no longer acts on the other one.
-- The default build shows notifications and launch at login as unavailable.
 - Menu bar tooltips follow the system language.
 - Messages from macOS, such as the one for a disk in use, are in the same language as DiscoBar.
 

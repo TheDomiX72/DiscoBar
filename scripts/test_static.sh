@@ -8,8 +8,23 @@ for script in scripts/*.sh; do
   bash -n "$script"
 done
 swiftc -frontend -parse Sources/DiscoBar/*.swift
-# Release-only features need an explicit compiler switch.
-grep -q '#if DISCOBAR_PRODUCTION' Sources/DiscoBar/Support.swift
+# Default and release builds run the same code: no feature may depend on the build.
+if grep -rnE '^[[:space:]]*#(if|elseif)|DISCOBAR_PRODUCTION' Sources scripts --include='*.swift' --include='*.sh' | grep -v '^scripts/test_static.sh:'; then
+  echo 'Code must not change with the build' >&2
+  exit 1
+fi
+# Launch at login and the notification permission are each requested in one place, and only after a click.
+login_calls="$(grep -rnE '(mainApp|loginItem\(.*\)|agent\(.*\)|daemon\(.*\))\.(un)?register\(' Sources --include='*.swift' || true)"
+if [[ "$(grep -c . <<<"$login_calls")" -ne 2 ]] || grep -vq '^Sources/DiscoBar/LoginItem+System.swift:' <<<"$login_calls" ||
+   [[ "$(grep -rnF 'LoginItem.register()' Sources --include='*.swift' | grep -c .)" -ne 1 ]] ||
+   ! grep -A 12 -F '@objc private func toggleLogin(' Sources/DiscoBar/MenuController.swift | grep -Fq 'try LoginItem.register()'; then
+  printf 'Launch at login may change only in LoginItem+System.swift, from a click:\n%s\n' "$login_calls" >&2
+  exit 1
+fi
+if [[ "$(grep -rnF 'requestAuthorization(' Sources --include='*.swift' | grep -c .)" -ne 1 ]]; then
+  echo 'The notification permission must be requested in one place' >&2
+  exit 1
+fi
 # Exactly one place in the app can unmount or eject, and it must go through Ejector.
 unmount_calls="$(grep -rnE '(unmountVolume|unmountAndEjectDevice|DADisk(Unmount|Eject)|[^a-zA-Z.]unmount\(2\))' Sources --include='*.swift' || true)"
 if [[ "$(grep -c . <<<"$unmount_calls")" -ne 1 ]] ||
@@ -79,13 +94,15 @@ grep -Fq 'OUT="build/release"' scripts/build_app.sh
 TMPDIR="$(mktemp -d)"
 trap 'rm -rf "$TMPDIR"' EXIT
 # Ejector+System.swift and DiskProbe+System.swift stay out: these tests cannot reach a real disk.
+# LoginItem+System.swift and Notifier.swift stay out too: no login item and no permission request.
 (cd Sources/DiscoBar && swiftc \
   DiskSpacePolicy.swift EjectionSafetyPolicy.swift PhysicalEjectionPolicy.swift APFSPhysicalStorePolicy.swift \
   PhysicalStoreParentPolicy.swift DiskPartitionInventoryPolicy.swift APFSRolePolicy.swift \
   UnmountAuthorizationPolicy.swift ProcessResourceSample.swift ResourceHealthPolicy.swift \
   APFSContainerTopologyPolicy.swift Support.swift SystemReport.swift DiskSnapshot.swift \
   EjectionPolicy.swift EjectionMessages.swift Ejector.swift \
-  ../../Tests/smoke/main.swift ../../Tests/smoke/EjectionTests.swift -o "$TMPDIR/policy-tests")
+  LoginItemState.swift NotificationState.swift SingleInstance.swift \
+  ../../Tests/smoke/main.swift ../../Tests/smoke/EjectionTests.swift ../../Tests/smoke/MenuStateTests.swift -o "$TMPDIR/policy-tests")
 "$TMPDIR/policy-tests"
 if [[ "$(uname -s)" == Darwin ]]; then
   plutil -lint Resources/Info.plist Resources/PrivacyInfo.xcprivacy

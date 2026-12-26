@@ -40,13 +40,11 @@ You need macOS 13 or later and Apple's Command Line Tools with Swift 5.9 or late
 open build/DiscoBar.app
 ```
 
-DiscoBar runs from the `build` folder and does not need to be in `/Applications`. To close it, choose **Quit** from its menu.
+DiscoBar runs from the `build` folder. Only **Launch at Login** needs it to be in `/Applications`. To close it, choose **Quit** from its menu.
 
 | | Default | Release (`DISCOBAR_RELEASE=1`) |
 |---|---|---|
-| Ejection | Enabled | Enabled |
-| Low-space notifications | Disabled | Enabled, never tested |
-| Launch at login | Disabled | Enabled, never tested |
+| Ejection, notifications, launch at login | Available | Available |
 | Signature | Ad hoc, for your own Mac | Needs a Developer ID certificate |
 | App | `build/DiscoBar.app` | `build/release/DiscoBar.app` |
 
@@ -65,11 +63,19 @@ The two builds do not share settings.
 | Hover over a row | Shows free and total space, the percentage used and any Time Machine status |
 | **Settings** | Units, low-space threshold, notifications, launch at login, version |
 
+**Notifications** and **Launch at Login** are off until you turn them on in **Settings**:
+
+- **Notifications** warn you when a disk is running out of space and when an ejection is complete. macOS asks for permission on the first click. If you refuse, the item says so and opens System Settings.
+- **Launch at Login** shows the state reported by macOS, including "approval required". If you already added DiscoBar to Login Items by hand, it says so instead of adding it twice.
+
+Only one copy of DiscoBar stays open. If you open a second one from another folder, it tells you and closes.
+
 ## Known limitations
 
 - **Ejection has not been tried on physical USB disks, real Time Machine disks or network volumes yet.** It has been tried on APFS, HFS+ and exFAT disk images, and on an SD card formatted as ext4 with a third-party driver.
 - **Some disks are refused on purpose**: RAID, Fusion and Xsan volumes, and disks with an unmounted partition that is HFS+ or of an unknown type. Use Finder for those.
-- **Notifications have never been tested.** The default build switches them off in code.
+- **Notifications and Launch at Login have not been tried on a real Mac yet**, only their logic has.
+- **macOS may treat every new build as a different app**, because an ad hoc signature changes with the code. After an update, check both items in **Settings**. Only a Developer ID signature gives the app a stable identity.
 - **The release build has never been tested**, only type-checked.
 - **The 15 XCTest tests have never been run.** They need the full Xcode. The checks in `test_static.sh` do run, but they cover the decision logic, not the menu or the disk scanner.
 - **Tested on one Mac only**, with Apple Silicon. Intel Macs and other macOS versions are untested.

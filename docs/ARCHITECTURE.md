@@ -19,10 +19,13 @@ DiscoBar is a single AppKit process with no Dock icon and no dependencies outsid
 | `MenuController.swift` | Menu bar, menu, settings, ejection questions and messages |
 | `VolumeRowView.swift` | One disk row |
 | `VolumeScanner.swift` | Reads volumes, Time Machine destinations and APFS roles |
-| `LowSpaceMonitor.swift` | Low-space warnings and notifications |
+| `LowSpaceMonitor.swift` | Decides when to warn about low space |
+| `NotificationState.swift`, `Notifier.swift` | What the Notifications item shows, and the real permission and delivery behind it |
+| `LoginItemState.swift`, `LoginItem+System.swift` | What the Launch at Login item shows, and the real macOS login item behind it |
+| `SingleInstance.swift` | Keeps one copy open when two are started from different folders |
 | `ResourceFooter.swift`, `ProcessResourceSample.swift`, `ResourceHealthPolicy.swift` | DiscoBar's own CPU, memory and uptime, sampled only while the menu is open |
 | `AboutWindow.swift` | About window |
-| `Support.swift` | Build mode, settings, formatting, English and Italian text |
+| `Support.swift` | Settings, formatting, English and Italian text |
 | `DiskSpacePolicy.swift` | Free space, threshold and warning logic |
 | `APFSRolePolicy.swift` | APFS roles and Time Machine status |
 | `SystemReport.swift` | The three read-only commands DiscoBar runs |
@@ -35,20 +38,28 @@ DiscoBar is a single AppKit process with no Dock icon and no dependencies outsid
 
 ## Default and release builds
 
-Both builds are called DiscoBar. The mode is chosen at compile time, so editing the finished app cannot change it. In the code, `AppMode.isLab` is true in the default build, where notifications and launch at login are unavailable. Ejection works the same way in both.
+Both builds are called DiscoBar and run the same code: `test_static.sh` rejects any conditional compilation. They differ only in signature, identifier and folder.
 
 | | Default | Release |
 |---|---|---|
 | App | `build/DiscoBar.app` | `build/release/DiscoBar.app` |
 | Bundle identifier | `io.github.thedomix72.discobar.readonly` | `io.github.thedomix72.discobar` |
+| Signature | Ad hoc | Developer ID |
 
 The separate identifiers keep the settings of the two builds apart. The default one still ends in `readonly`, from when that build could not eject: changing it would lose the saved settings.
+
+## Notifications and launch at login
+
+- The check marks come from macOS, not from a saved preference. The notification permission is read again every time the menu opens, the login item every time the menu is built.
+- macOS is asked for the notification permission only for people who turned notifications on. DiscoBar registers itself at login only after a click.
+- `SMAppService` may not report an app that was added to Login Items by hand. DiscoBar also reads that list through a deprecated API, `LSSharedFileList`, because no current API does it without administrator rights. If it stops answering, only the "already in Login Items" hint is lost.
+- An ad hoc signature identifies the app by a hash of its code, so macOS may treat every build as a new app. A Developer ID signature identifies the developer and survives updates.
 
 ## Tests
 
 | What | How |
 |---|---|
-| `Tests/smoke` | 339 checks on the policies, on the whole ejection path with an invented Mac and on the language of macOS messages, run by `scripts/test_static.sh` |
+| `Tests/smoke` | 372 checks on the policies, on the whole ejection path with an invented Mac, on the states of the menu items and on the language of macOS messages, run by `scripts/test_static.sh` |
 | `scripts/test_static.sh` | Also checks script syntax and searches the source for the safety barriers |
 | `Tests/DiscoBarTests` | 15 XCTest tests, never run so far: they need the full Xcode |
 

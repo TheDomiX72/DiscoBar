@@ -16,20 +16,6 @@ enum AppLanguage {
     }
 }
 
-// MARK: - Build predefinita / release
-// `isLab` è vero nella build predefinita, che non ha una firma Developer ID: notifiche e
-// apertura al login non sono disponibili. È deciso in compilazione, non da Info.plist.
-// L'espulsione non dipende dalla build: la decide EjectionPolicy.
-enum AppMode {
-    static let isLab: Bool = {
-        #if DISCOBAR_PRODUCTION
-        return false
-        #else
-        return true
-        #endif
-    }()
-}
-
 // MARK: - Impostazioni
 enum ByteUnit: Int { case decimal = 0, binary = 1 }
 
@@ -45,8 +31,9 @@ enum Settings {
         get { max(0, min(100, d.object(forKey: "lowSpacePercent") as? Int ?? 10)) }
         set { d.set(max(0, min(100, newValue)), forKey: "lowSpacePercent") }
     }
+    /// Spente finché l'utente non le attiva dal menu. Da sola non basta: serve anche il permesso di macOS.
     static var notificationsEnabled: Bool {
-        get { d.object(forKey: "notifications") as? Bool ?? true }
+        get { d.bool(forKey: "notifications") }
         set { d.set(newValue, forKey: "notifications") }
     }
     /// Volume mostrato nella barra dei menu (nil = disco di avvio).
