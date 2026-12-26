@@ -75,7 +75,9 @@ Resta aperta una sola copia di DiscoBar. Se ne apri una seconda da un'altra cart
 
 - **L'espulsione non è ancora stata provata su dischi USB fisici, dischi Time Machine reali e volumi di rete.** È stata provata su immagini disco APFS, HFS+ ed exFAT e su una scheda SD in formato ext4, con un driver di terze parti.
 - **Alcuni dischi vengono rifiutati di proposito**: volumi RAID, Fusion e Xsan, e dischi con una partizione non montata che è HFS+ o di tipo sconosciuto. Per questi si usa il Finder.
-- **Notifiche e Apri al login non sono ancora state provate su un Mac reale**: ne è stata provata solo la logica.
+- **Notifiche e Apri al login sono state provate solo in parte su un Mac reale**, con la 1.2.1 installata in `/Applications`.
+  - Provato: attivazione delle due voci dal menu, compreso il permesso di macOS per le notifiche; finestra Info e Cronologia; seconda copia aperta da un'altra cartella, che avvisa e si chiude.
+  - Non ancora provato: arrivo della notifica dopo un'espulsione o per spazio in esaurimento; apertura di DiscoBar dopo l'uscita e il rientro nella sessione; che cosa resta delle due impostazioni dopo un aggiornamento dell'app.
 - **macOS può considerare ogni nuova build un'app diversa**, perché la firma ad hoc cambia insieme al codice. Dopo un aggiornamento controlla le due voci in **Impostazioni**. Solo una firma Developer ID dà all'app un'identità stabile.
 - **La release non è mai stata provata**: ne è stato controllato solo il codice, senza avviarla.
 - **I 15 test XCTest non sono mai stati eseguiti.** Richiedono Xcode completo. I controlli di `test_static.sh` vengono eseguiti, ma riguardano la logica di decisione, non il menu né la lettura dei dischi.

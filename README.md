@@ -75,7 +75,9 @@ Only one copy of DiscoBar stays open. If you open a second one from another fold
 
 - **Ejection has not been tried on physical USB disks, real Time Machine disks or network volumes yet.** It has been tried on APFS, HFS+ and exFAT disk images, and on an SD card formatted as ext4 with a third-party driver.
 - **Some disks are refused on purpose**: RAID, Fusion and Xsan volumes, and disks with an unmounted partition that is HFS+ or of an unknown type. Use Finder for those.
-- **Notifications and Launch at Login have not been tried on a real Mac yet**, only their logic has.
+- **Notifications and Launch at Login have only been partly tried on a real Mac**, with 1.2.1 installed in `/Applications`.
+  - Tried: turning on both items from the menu, including the macOS permission for notifications; the About window and the version history; a second copy opened from another folder, which says DiscoBar is already open and closes.
+  - Not tried yet: a notification arriving after an ejection or for low disk space; DiscoBar opening after you log out and back in; what remains of both settings after an app update.
 - **macOS may treat every new build as a different app**, because an ad hoc signature changes with the code. After an update, check both items in **Settings**. Only a Developer ID signature gives the app a stable identity.
 - **The release build has never been tested**, only type-checked.
 - **The 15 XCTest tests have never been run.** They need the full Xcode. The checks in `test_static.sh` do run, but they cover the decision logic, not the menu or the disk scanner.
