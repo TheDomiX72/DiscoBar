@@ -172,6 +172,42 @@ private func testAllowed() {
     } else { check(false, "eject unmounted sibling allowed") }
 }
 
+/// "Boot OS X": non si mostra se non è montata, ma i controlli devono continuare a vederla.
+private func testAppleBoot() {
+    let boot = FakePartition(id: "disk5s3", content: "Apple_Boot", name: "Boot OS X", uuid: "BOOT")
+    func disk(_ boot: FakePartition, and others: FakePartition...) -> FakeMac {
+        let card = plain("Linux Filesystem", "ext4")
+        return FakeMac(edited(card) { $0.partitions += [boot] + others })
+    }
+    func plan(_ mac: FakeMac) -> EjectionPlan? { if case .success(let plan) = mac.plan("/Volumes/Foto") { return plan } else { return nil } }
+
+    let alone = plan(disk(boot))
+    check(alone?.needsConfirmation == false && alone?.diskSummary == "Foto", "eject unmounted Apple_Boot alone: no confirmation, not listed")
+    check(alone?.wholeDisk == true && alone?.otherVolumes.map(\.id) == ["disk5s3"], "eject unmounted Apple_Boot still part of the plan")
+
+    let data = FakePartition(id: "disk5s4", content: "Microsoft Basic Data", name: "Musica", uuid: "M")
+    let both = plan(disk(boot, and: data))
+    check(both?.needsConfirmation == true && both?.confirmationDetails.contains("Musica") == true
+        && both?.confirmationDetails.contains("Boot OS X") == false, "eject confirmation lists the other volume, not Apple_Boot")
+    check(both?.diskSummary.contains("Boot OS X") == false && both?.diskSummary.hasPrefix("Foto, Musica") == true, "eject all does not list Apple_Boot")
+
+    let mounted = edited(boot) { $0.mount = "/Volumes/Boot OS X"; $0.type = "hfs" }
+    let shown = plan(disk(mounted))
+    check(shown?.needsConfirmation == true && shown?.confirmationDetails.contains("Boot OS X") == true, "eject mounted Apple_Boot listed")
+    check(plan(disk(edited(boot) { $0.content = "Windows_NTFS" }))?.needsConfirmation == true, "eject other unmounted partitions still listed")
+
+    // Gli stessi rifiuti di prima.
+    let backup = disk(mounted)
+    backup.backupFolders["/Volumes/Boot OS X"] = true
+    check(backup.refusal("/Volumes/Foto") == .timeMachine(volume: "Boot OS X"), "eject Apple_Boot with a backup folder blocks the disk")
+    let clone = disk(boot)
+    clone.disks.append(FakeDisk(id: "disk7", partitions: [edited(boot) { $0.id = "disk7s1" }]))
+    check(clone.refusal("/Volumes/Foto") == .duplicateUUID(volume: "Boot OS X"), "eject cloned Apple_Boot blocks the disk")
+    let mismatch = disk(boot)
+    mismatch.parents["disk5s3"] = ["disk9"]
+    check(mismatch.refusal("/Volumes/Foto") == .structureUnreadable, "eject Apple_Boot on another disk in the I/O Registry blocks")
+}
+
 private func testAlwaysBlocked() {
     let mac = FakeMac(FakeDisk(id: "disk9", isInternal: true, partitions: [.init(id: "disk9s1", content: "Apple_HFS", name: "Bay", mount: "/Volumes/Bay", type: "hfs")]))
     check(mac.refusal("/") == .startupDisk, "eject startup volume blocked")
@@ -439,6 +475,9 @@ private func testEjector() {
     refused("clone connected after confirmation", .duplicateUUID(volume: "Foto")) {
         $0.disks.append(usb(.init(id: "disk8s1", name: "Clone", uuid: "FOTO"), disk: "disk7", container: "disk8"))
     }
+    refused("Apple_Boot appeared after confirmation", .changed) {
+        $0.disks[1].partitions.append(.init(id: "disk5s3", content: "Apple_Boot", name: "Boot OS X"))
+    }
     refused("tmutil timeout", .timeMachineUnreadable) { $0.failing = ["timeMachine"] }
     refused("diskutil timeout", .structureUnreadable) { $0.failing = ["partitions"] }
     // Dopo la fotografia, un istante prima dell'azione.
@@ -463,6 +502,25 @@ private func testEjectAll() {
     check(skipped.map(\.name) == ["Musica"] && skipped.first?.refusal == .timeMachine(volume: "Backup"), "eject all skips protected disks with the reason")
 }
 
+private func testBusyMessage() {
+    let key = NSFileManagerUnmountDissentingProcessIdentifierErrorKey
+    func text(_ code: Int, domain: String = NSCocoaErrorDomain, _ info: [String: Any] = [:]) -> String {
+        EjectionFailure.explanation(NSError(domain: domain, code: code, userInfo: info)) { $0 == 42 ? "Anteprima" : nil }
+    }
+    let hint = tr("Un programma potrebbe avere ancora un file aperto: chiudilo e riprova.",
+                  "An app may still have a file open: close it and try again.")
+    let busy = NSFileManagerUnmountBusyError
+    check(text(busy).contains(hint), "busy disk without a process: hint")
+    check(text(busy, [key: 7]).contains(hint), "busy disk with a process that is not an app: hint")
+    check(text(busy, [key: 42]).contains("Anteprima") && !text(busy, [key: 42]).contains(hint), "busy disk with a known app: its name, no hint")
+    check(!text(NSFileManagerUnmountUnknownError).contains(hint) && !text(NSFileManagerUnmountUnknownError, [key: 7]).contains(hint),
+          "other unmount error: no hint")
+    check(!text(busy, domain: NSPOSIXErrorDomain).contains(hint), "same code in another domain: no hint")
+    check([text(busy), text(busy, [key: 42]), text(NSFileManagerUnmountUnknownError)].allSatisfy {
+        $0.hasSuffix(tr("Non scollegare il disco. DiscoBar non forza mai l'espulsione.", "Do not disconnect the disk. DiscoBar never forces an ejection."))
+    }, "every error says not to disconnect the disk")
+}
+
 private func testMessagesAndCommands() {
     let all: [EjectionRefusal] = [.startupDisk, .internalDisk, .timeMachine(volume: "V"), .timeMachineUnreadable, .unverified(volume: "V", .notMounted),
                                   .unverified(volume: "V", .backupFolderUnreadable), .unverified(volume: "V", .unrecognizedRole),
@@ -478,6 +536,7 @@ private func testMessagesAndCommands() {
 
 func runEjectionTests() {
     testAllowed()
+    testAppleBoot()
     testAlwaysBlocked()
     testTimeMachine()
     testNetwork()
@@ -486,5 +545,6 @@ func runEjectionTests() {
     testDuplicates()
     testEjector()
     testEjectAll()
+    testBusyMessage()
     testMessagesAndCommands()
 }

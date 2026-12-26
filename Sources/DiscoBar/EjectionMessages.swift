@@ -53,6 +53,25 @@ extension EjectionRefusal.Unverified {
     }
 }
 
+/// Un errore di macOS durante l'espulsione, spiegato all'utente.
+enum EjectionFailure {
+    /// `appName` traduce in un nome il processo che, secondo macOS, sta usando il disco.
+    static func explanation(_ error: Error, appName: (pid_t) -> String?) -> String {
+        let error = error as NSError
+        var lines = [error.localizedDescription]
+        if let pid = error.userInfo[NSFileManagerUnmountDissentingProcessIdentifierErrorKey] as? NSNumber,
+           let app = appName(pid.int32Value) {
+            lines.append(tr("Lo sta usando: ", "In use by: ") + app)
+        } else if error.domain == NSCocoaErrorDomain && error.code == NSFileManagerUnmountBusyError {
+            lines.append(tr("Un programma potrebbe avere ancora un file aperto: chiudilo e riprova.",
+                            "An app may still have a file open: close it and try again."))
+        }
+        lines.append(tr("Non scollegare il disco. DiscoBar non forza mai l'espulsione.",
+                        "Do not disconnect the disk. DiscoBar never forces an ejection."))
+        return lines.joined(separator: "\n")
+    }
+}
+
 extension EjectionPlan {
     /// "Archivio" oppure "Vecchio (non montato)"
     private static func label(_ volume: Volume) -> String {
@@ -63,11 +82,11 @@ extension EjectionPlan {
     var confirmationDetails: String {
         tr("Lo stesso disco contiene anche questi volumi, che verranno espulsi insieme:",
            "The same disk also holds these volumes, which will be ejected with it:")
-            + "\n" + otherVolumes.map { "• " + Self.label($0) }.joined(separator: "\n")
+            + "\n" + listedVolumes.map { "• " + Self.label($0) }.joined(separator: "\n")
             + "\n\n" + tr("Per smontare solo \"\(name)\", annulla e fai ⌥-clic su ⏏.",
                           "To unmount \"\(name)\" only, cancel and ⌥-click ⏏.")
     }
 
     /// Una riga per disco in "Espelli tutti": "Foto, Archivio".
-    var diskSummary: String { ([name] + otherVolumes.map(Self.label)).joined(separator: ", ") }
+    var diskSummary: String { ([name] + listedVolumes.map(Self.label)).joined(separator: ", ") }
 }

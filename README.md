@@ -8,7 +8,7 @@ English · [Italiano](README.it.md)
 
 > **Ejection is cautious by design.** DiscoBar checks what is on the physical disk right before acting, never forces, and never ejects a disk that also holds a Time Machine backup. When it cannot check, it refuses and says why. [How it decides](docs/SAFETY.md).
 >
-> So far it has been tried on disk images made for the test, not on physical disks.
+> So far it has been tried on APFS, HFS+ and exFAT disk images and on an ext4 SD card. USB disks, real Time Machine disks and network volumes are still to be tried.
 
 <p align="center"><img src="docs/menu-en.png" width="408" alt="DiscoBar menu with five sample disks, grouped as local, external and network. Backup is labelled Time Machine, Travel is shown in red with 4% free. External and network disks have an eject button, except Backup."></p>
 <p align="center"><em>DiscoBar with sample disks: names and sizes are invented.</em></p>
@@ -67,14 +67,14 @@ The two builds do not share settings.
 
 ## Known limitations
 
-- **Ejection has not been tried on physical disks or network volumes yet.** It has been tried on APFS, HFS+ and exFAT disk images made for the test.
+- **Ejection has not been tried on physical USB disks, real Time Machine disks or network volumes yet.** It has been tried on APFS, HFS+ and exFAT disk images, and on an SD card formatted as ext4 with a third-party driver.
 - **Some disks are refused on purpose**: RAID, Fusion and Xsan volumes, and disks with an unmounted partition that is HFS+ or of an unknown type. Use Finder for those.
 - **Notifications have never been tested.** The default build switches them off in code.
 - **The release build has never been tested**, only type-checked.
 - **The 15 XCTest tests have never been run.** They need the full Xcode. The checks in `test_static.sh` do run, but they cover the decision logic, not the menu or the disk scanner.
 - **Tested on one Mac only**, with Apple Silicon. Intel Macs and other macOS versions are untested.
 - **No signed or notarized app is available.**
-- **Time Machine detection has been checked on real APFS and optical volumes, and on APFS, HFS+ and exFAT disk images.** Physical HFS+ and exFAT disks, other formats such as ext4, and network volumes are covered by automated checks only.
+- **Time Machine detection has been checked on real APFS, optical and ext4 volumes, and on APFS, HFS+ and exFAT disk images.** Physical HFS+ and exFAT disks, real Time Machine disks, other formats and network volumes are covered by automated checks only.
 - **Cloned disks cannot be ejected while both are connected.** Two volumes with the same UUID are listed separately, but DiscoBar refuses to eject either.
 - **Accessibility is unverified.** Disk rows respond to the mouse; VoiceOver and keyboard use have not been checked.
 - **Long runs are unmeasured.** Memory settled at about 76 MiB in a 15-minute test.

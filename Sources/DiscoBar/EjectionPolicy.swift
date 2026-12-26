@@ -23,6 +23,7 @@ struct EjectionPlan: Equatable {
         let id: String          // BSD, per esempio "disk6s1"
         let name: String
         let isMounted: Bool
+        let isAppleBoot: Bool   // partizione di servizio di macOS, di solito "Boot OS X"
     }
 
     let target: VolumeIdentity
@@ -45,7 +46,11 @@ struct EjectionPlan: Equatable {
         self.otherVolumes = otherVolumes
     }
 
-    var needsConfirmation: Bool { wholeDisk && !otherVolumes.isEmpty }
+    /// Quelli da mostrare all'utente. Una partizione Apple_Boot non montata non gli dice nulla, ma resta
+    /// in `otherVolumes`: i controlli la vedono come prima.
+    var listedVolumes: [Volume] { otherVolumes.filter { $0.isMounted || !$0.isAppleBoot } }
+
+    var needsConfirmation: Bool { wholeDisk && !listedVolumes.isEmpty }
 }
 
 /// Perché DiscoBar non espelle. Ogni caso ha una spiegazione in EjectionMessages.swift.
@@ -150,7 +155,7 @@ enum EjectionPolicy {
             targetID: known.contains(targetID) ? targetID : base, inventory: physical,
             inventoryIsComplete: inventoryIsComplete)
         let others = contents.filter { $0.id != targetID && $0.id != base && $0.isListed }
-            .map { EjectionPlan.Volume(id: $0.id, name: $0.name, isMounted: $0.isMounted) }
+            .map { EjectionPlan.Volume(id: $0.id, name: $0.name, isMounted: $0.isMounted, isAppleBoot: $0.isAppleBoot) }
         return authorize(EjectionPlan(target: target, name: name, wholeDisk: !onlyThisVolume,
                                       disk: disk, diskID: diskID, otherVolumes: others),
                          isEjectable: isEjectable,
@@ -187,6 +192,7 @@ enum EjectionPolicy {
         let isMounted: Bool
         /// false per partizioni e volumi di servizio non montati: non vanno elencati all'utente.
         let isListed: Bool
+        let isAppleBoot: Bool
         let protection: TimeMachineProtection
         let doubt: EjectionRefusal.Unverified
     }
@@ -245,6 +251,7 @@ enum EjectionPolicy {
                            // macOS crea quasi tutte le partizioni EFI con lo stesso UUID: non indica un clone.
                            uuid: entry.content == "EFI" ? nil : entry.uuid,
                            isMounted: mount != nil, isListed: mount != nil || !isService,
+                           isAppleBoot: entry.content == "Apple_Boot",
                            protection: protection, doubt: doubt)
         }
     }

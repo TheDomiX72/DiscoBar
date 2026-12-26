@@ -379,29 +379,17 @@ final class MenuController: NSObject, NSMenuDelegate {
     /// Esegue un piano già verificato. `failure` è la spiegazione per l'utente, nil se è andato tutto bene.
     private func perform(_ plan: EjectionPlan, completion: @escaping (_ failure: String?) -> Void) {
         showStatus(tr("Espulsione di", "Ejecting") + " \(plan.name.prefix(24))…")
-        ejector.perform(plan) { [weak self] outcome in
-            guard let self else { return }
+        ejector.perform(plan) { outcome in
             switch outcome {
             case .done: completion(nil)
             case .refused(let refusal): completion(refusal.explanation)
-            case .failed(let error): completion(self.describe(error))
+            case .failed(let error):
+                completion(EjectionFailure.explanation(error) { NSRunningApplication(processIdentifier: $0)?.localizedName })
             case .incomplete(let names):
                 completion(tr("Non scollegare il disco: questi volumi sono ancora montati: ",
                               "Do not disconnect the disk: these volumes are still mounted: ") + names.joined(separator: ", "))
             }
         }
-    }
-
-    /// Errore di macOS e, se lo comunica, l'app che sta usando il disco.
-    private func describe(_ error: Error) -> String {
-        var lines = [error.localizedDescription]
-        if let pid = (error as NSError).userInfo[NSFileManagerUnmountDissentingProcessIdentifierErrorKey] as? NSNumber,
-           let app = NSRunningApplication(processIdentifier: pid.int32Value)?.localizedName {
-            lines.append(tr("Lo sta usando: ", "In use by: ") + app)
-        }
-        lines.append(tr("Non scollegare il disco. DiscoBar non forza mai l'espulsione.",
-                        "Do not disconnect the disk. DiscoBar never forces an ejection."))
-        return lines.joined(separator: "\n")
     }
 
     private func finishEjecting(message: String? = nil) {

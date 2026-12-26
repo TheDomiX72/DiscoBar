@@ -5,7 +5,7 @@ Version numbers follow `MAJOR.MINOR.PATCH`. No version has been published as a d
 ## 1.1.1 – unreleased
 
 ### Safety
-- Ejection is back, in every build, with new checks described in [SAFETY.md](docs/SAFETY.md). So far it has been tried on disk images, not on physical disks.
+- Ejection is back, in every build, with new checks described in [SAFETY.md](docs/SAFETY.md). So far it has been tried on APFS, HFS+ and exFAT disk images and on an ext4 SD card. USB disks, real Time Machine disks and network volumes are still to be tried.
 - The whole physical disk is checked right before ejecting, unmounted volumes included. One Time Machine volume protects the entire disk.
 - A disk that changed since you chose it, or that shares its identifier with a clone, is not ejected.
 - Ejection is never forced, and every refusal has an explanation.
@@ -18,7 +18,8 @@ Version numbers follow `MAJOR.MINOR.PATCH`. No version has been published as a d
 
 ### Added
 - Default build separate from the release build: its own folder, identifier and settings.
-- A confirmation that lists the other volumes on the same disk, and the disks in Eject All.
+- A confirmation that lists the other volumes on the same disk, and the disks in Eject All. Unmounted service partitions are checked but not listed.
+- When a disk is in use, the message names the app that uses it. If macOS does not say which one, it suggests closing open files.
 - Progress and result of an ejection in the menu bar.
 - DiscoBar's own CPU, memory and uptime at the bottom of the menu.
 - Read-only scripts to inspect disks, partitions and APFS containers.

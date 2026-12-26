@@ -33,7 +33,7 @@ So the rule is: **when DiscoBar does not know, it refuses and says why.** What i
 2. **Same volume?** Path, device and I/O Registry identifier must match what the menu showed. macOS gives a new identifier at every connection, so a different disk with the same name, number or UUID is noticed.
 3. **Which physical disk?** The I/O Registry answers. `diskutil` must agree for every volume on that disk, and every mounted volume must be in the list.
 4. **What does it hold?** Every partition and volume on that disk is checked for Time Machine, mounted or not.
-5. **Confirmation**, if the disk holds other volumes. They are listed by name.
+5. **Confirmation**, if the disk holds other volumes. They are listed by name. Service partitions that are not mounted, such as EFI and Apple_Boot ("Boot OS X"), are checked like the others but not listed.
 6. **Everything again.** Steps 1 to 4 are repeated after the confirmation. The result must be identical, and the identity is checked once more just before the request to macOS.
 7. **After.** DiscoBar says that a disk was ejected only if none of its volumes is still mounted.
 
@@ -92,9 +92,18 @@ These requirements were written when ejection was disabled. The last column says
 | S5 | Permission is an object that only a verified inventory can create | Done: `EjectionPlan` |
 | S6 | The inventory is complete, and anything unclassified blocks the operation | Done, for the chosen disk only. Another disk's problems do not matter |
 | S7 | An unmounted network Time Machine destination must be protected | Done by share name, instead of blocking every network volume |
-| S8 | Failure cases are tested along the whole path | Done with invented disks, and tried on disk images. **Not yet tried on physical disks** |
+| S8 | Failure cases are tested along the whole path | Done with invented disks, and tried on real ones as described below. **USB disks, real Time Machine disks and network volumes are still to be tried** |
 
 ## Testing on real disks
+
+| Tried | What |
+|---|---|
+| Disk images: APFS with two volumes, HFS+, exFAT, APFS with a Backup volume | Ejecting, ⌥-click, open file, disk replaced by a copy, two clones, Eject All. The disk with the Backup volume was refused |
+| SD card, ext4 with a third-party driver | Ejecting, ⌥-click, open file, canceling and confirming Eject All |
+
+Still to be tried: physical USB disks, real Time Machine disks and network volumes.
+
+macOS decides when a disk is in use, not DiscoBar. On the SD card an open file stopped the ejection, but a shell whose current folder was on the card did not.
 
 - Start with a disk image made for the test, then use a USB stick whose entire content you can afford to lose.
 - Never test on an internal disk, a Time Machine disk or a disk holding your only copy of something.
