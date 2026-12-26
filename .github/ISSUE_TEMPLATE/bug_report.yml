@@ -40,8 +40,8 @@ body:
     attributes:
       label: Build
       options:
-        - LAB (default)
-        - Production
+        - Default (read-only)
+        - Release
     validations:
       required: true
   - type: input

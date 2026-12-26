@@ -1,7 +1,7 @@
 /// Criterio conservativo per distinguere l'espulsione di un singolo volume
 /// dallo smontaggio dell'intero dispositivo fisico.
 /// 
-/// In produzione futura, i physicalDiskIDs dovranno provenire da una mappatura
+/// In una release futura, i physicalDiskIDs dovranno provenire da una mappatura
 /// macOS verificata (APFS physical stores / Disk Arbitration), NON dedotti
 /// da un nome di volume o dal numero di un container sintetizzato.
 struct PhysicalEjectionVolume: Equatable {

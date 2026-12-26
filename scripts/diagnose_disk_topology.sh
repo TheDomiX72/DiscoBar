@@ -14,7 +14,7 @@ fi
 
 printf '\n\n'
 printf '      |\n      |\n      |\n      |\n      V\n'
-printf '\n=== DISCOBAR LAB | TOPOLOGIA DISCHI | SOLA LETTURA ===\n'
+printf '\n=== DISCOBAR | TOPOLOGIA DISCHI | SOLA LETTURA ===\n'
 printf '%s\n' "Nessun disco verrà smontato o espulso; nessun permesso amministratore richiesto."
 printf '%s\n' "Prima di condividere l'output, controllare nomi personali di volumi e backup."
 

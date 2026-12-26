@@ -8,7 +8,7 @@ fi
 
 printf '\n\n'
 printf '      |\n      |\n      |\n      |\n      V\n'
-printf '\n=== DISCOBAR LAB | RUOLI APFS | SOLA LETTURA ===\n'
+printf '\n=== DISCOBAR | RUOLI APFS | SOLA LETTURA ===\n'
 printf '%s\n' "Le righe mostrate contengono solo identificatori e ruoli, non nomi o UUID."
 printf '%s\n' "Non e prevista alcuna operazione di espulsione o scrittura sui dischi."
 

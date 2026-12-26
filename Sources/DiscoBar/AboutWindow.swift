@@ -28,7 +28,7 @@ enum AboutWindow {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? "dev"
         let date = info?["DiscoBarReleaseDate"] as? String
-        let titleText = (AppMode.isLab ? "DiscoBar LAB " : "DiscoBar ") + version
+        let titleText = "DiscoBar " + version
             + (date.map { " - \($0)" } ?? "")
 
         let size = NSSize(width: 320, height: 232)

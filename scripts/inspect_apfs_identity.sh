@@ -13,7 +13,7 @@ fi
 
 printf '\n\n'
 printf '      |\n      |\n      |\n      |\n      V\n'
-printf '\n=== DISCOBAR LAB | CHIAVI APFS | SOLA LETTURA ===\n'
+printf '\n=== DISCOBAR | CHIAVI APFS | SOLA LETTURA ===\n'
 printf 'Solo interrogazioni diskutil info -plist e plutil. Nessuna espulsione.\n'
 
 for target in "$@"; do

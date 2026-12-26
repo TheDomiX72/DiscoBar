@@ -6,14 +6,14 @@ Lo spazio libero di tutti i dischi collegati al Mac, nella barra dei menu.
 
 [English](README.md) · Italiano
 
-> **L'espulsione dei dischi è disabilitata.** Resta spenta in ogni build, compresa quella di produzione, finché DiscoBar non potrà dimostrare quale disco fisico sta per toccare. [Perché, e che cosa manca](docs/SAFETY.md) (in inglese). Ogni aiuto è benvenuto.
+> **L'espulsione dei dischi è disabilitata.** Resta spenta in ogni build, compresa la release, finché DiscoBar non potrà dimostrare quale disco fisico sta per toccare. [Perché, e che cosa manca](docs/SAFETY.md) (in inglese). Ogni aiuto è benvenuto.
 
-<p align="center"><img src="docs/menu-it.png" width="408" alt="Menu di DiscoBar LAB con cinque dischi di esempio, divisi in locali, esterni e di rete. Backup ha l'etichetta Time Machine, Viaggi è in rosso con il 4% libero e la voce Espelli tutti i dischi esterni è disattivata."></p>
-<p align="center"><em>DiscoBar LAB con dischi di esempio: nomi e dimensioni sono inventati.</em></p>
+<p align="center"><img src="docs/menu-it.png" width="408" alt="Menu di DiscoBar con cinque dischi di esempio, divisi in locali, esterni e di rete. Backup ha l'etichetta Time Machine, Viaggi è in rosso con il 4% libero e la voce Espelli tutti i dischi esterni è disattivata."></p>
+<p align="center"><em>DiscoBar con dischi di esempio: nomi e dimensioni sono inventati.</em></p>
 
 ## Stato
 
-DiscoBar è in sviluppo. Non c'è ancora un'app da scaricare: si compila dai sorgenti. La build predefinita si chiama **DiscoBar LAB** ed è in sola lettura.
+DiscoBar è in sviluppo. Non c'è ancora un'app da scaricare: si compila dai sorgenti. La build predefinita è in sola lettura.
 
 ## Che cosa fa
 
@@ -34,17 +34,20 @@ Servono macOS 13 o successivo e i Command Line Tools di Apple con Swift 5.9 o su
 ```bash
 ./scripts/test_static.sh
 ./scripts/build_app.sh
-open build/DiscoBar-LAB.app
+open build/DiscoBar.app
 ```
 
-DiscoBar LAB si avvia dalla cartella `build` e non va messa in `/Applications`. Per chiuderla scegli **Esci** dal suo menu.
+DiscoBar si avvia dalla cartella `build` e non va messa in `/Applications`. Per chiuderla scegli **Esci** dal suo menu.
 
-| | LAB (predefinita) | Produzione (`LAB_MODE=0`) |
+| | Predefinita (sola lettura) | Release (`DISCOBAR_RELEASE=1`) |
 |---|---|---|
 | Espulsione | Disabilitata | Disabilitata |
 | Notifiche di spazio in esaurimento | Disabilitate | Attive, mai provate |
 | Apertura al login | Disabilitata | Attiva, mai provata |
 | Firma | Ad hoc, per il proprio Mac | Richiede un certificato Developer ID |
+| App | `build/DiscoBar.app` | `build/release/DiscoBar.app` |
+
+Le due build non condividono le impostazioni. Quella predefinita riporta "sola lettura" in cima al menu.
 
 ## Come si usa
 
@@ -58,9 +61,9 @@ DiscoBar LAB si avvia dalla cartella `build` e non va messa in `/Applications`. 
 
 ## Limiti noti
 
-- **L'espulsione è disabilitata**, anche nella build di produzione. La voce di menu si vede ma non è attiva.
-- **Le notifiche non sono mai state provate.** La build LAB le disattiva nel codice.
-- **La build di produzione non è mai stata provata**: ne è stato controllato solo il codice, senza avviarla.
+- **L'espulsione è disabilitata**, anche nella release. La voce di menu si vede ma non è attiva.
+- **Le notifiche non sono mai state provate.** La build predefinita le disattiva nel codice.
+- **La release non è mai stata provata**: ne è stato controllato solo il codice, senza avviarla.
 - **I 15 test XCTest non sono mai stati eseguiti.** Richiedono Xcode completo. I controlli di `test_static.sh` vengono eseguiti, ma riguardano la logica di decisione, non il menu né la lettura dei dischi.
 - **Provata su un solo Mac**, con Apple Silicon. Mac Intel e altre versioni di macOS non sono stati provati.
 - **Non esiste un'app firmata o notarizzata.**

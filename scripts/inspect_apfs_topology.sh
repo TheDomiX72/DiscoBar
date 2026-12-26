@@ -10,7 +10,7 @@ fi
 cd "$(dirname "$0")/.."
 printf '\n\n'
 printf '      |\n      |\n      |\n      |\n      V\n'
-printf '\n=== DISCOBAR LAB | TOPOLOGIA APFS | SOLA LETTURA ===\n'
+printf '\n=== DISCOBAR | TOPOLOGIA APFS | SOLA LETTURA ===\n'
 printf 'Nessun mount/unmount, nessun sudo, nessun test di espulsione.\n'
 printf 'Mostro solo identificatori tecnici e ruoli, non UUID o nomi.\n'
 

@@ -21,7 +21,7 @@ DiscoBar is a single AppKit process with no Dock icon and no dependencies outsid
 | `LowSpaceMonitor.swift` | Low-space warnings and notifications |
 | `ResourceFooter.swift`, `ProcessResourceSample.swift`, `ResourceHealthPolicy.swift` | DiscoBar's own CPU, memory and uptime, sampled only while the menu is open |
 | `AboutWindow.swift` | About window |
-| `Support.swift` | LAB mode, settings, formatting, English and Italian text |
+| `Support.swift` | Build mode, settings, formatting, English and Italian text |
 | `DiskSpacePolicy.swift` | Free space, threshold and warning logic |
 | `APFSRolePolicy.swift` | APFS roles and Time Machine status |
 | `EjectionSafetyPolicy.swift`, `UnmountAuthorizationPolicy.swift` | Rules that must allow an unmount; today they always refuse |
@@ -30,9 +30,16 @@ DiscoBar is a single AppKit process with no Dock icon and no dependencies outsid
 
 The last two rows are the starting point for S2 and S6 in [SAFETY.md](SAFETY.md).
 
-## LAB and production
+## Default and release builds
 
-The mode is chosen at compile time, so editing the finished app cannot change it. LAB is the default and adds its own bundle identifier, so its settings stay separate. Ejection is blocked in both.
+Both builds are called DiscoBar. The mode is chosen at compile time, so editing the finished app cannot change it. In the code, `AppMode.isLab` is true in the default, read-only build. Ejection is blocked in both.
+
+| | Default | Release |
+|---|---|---|
+| App | `build/DiscoBar.app` | `build/release/DiscoBar.app` |
+| Bundle identifier | `io.github.thedomix72.discobar.readonly` | `io.github.thedomix72.discobar` |
+
+The separate identifiers keep the settings of the two builds apart.
 
 ## Tests
 
