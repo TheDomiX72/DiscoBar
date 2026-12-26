@@ -62,7 +62,7 @@ The two builds do not share settings.
 | **Eject All External Disks** | Lists the disks and asks, then ejects them one at a time. Network volumes are not included |
 | Hover over a row | Shows free and total space, the percentage used and any Time Machine status |
 | **Settings** | Units, low-space threshold, notifications, launch at login, version |
-| **Settings > DiscoBar v…** | Opens the About window. Click the version there to see every change in every version |
+| **Settings > DiscoBar v…** | Opens the About window. Click the version there to see every change in every version. **Buy me a beer** opens a web page in your browser |
 
 **Notifications** and **Launch at Login** are off until you turn them on in **Settings**:
 
@@ -75,10 +75,10 @@ Only one copy of DiscoBar stays open. If you open a second one from another fold
 
 - **Ejection has not been tried on physical USB disks, real Time Machine disks or network volumes yet.** It has been tried on APFS, HFS+ and exFAT disk images, and on an SD card formatted as ext4 with a third-party driver.
 - **Some disks are refused on purpose**: RAID, Fusion and Xsan volumes, and disks with an unmounted partition that is HFS+ or of an unknown type. Use Finder for those.
-- **Notifications and Launch at Login have only been partly tried on a real Mac**, with 1.2.1 installed in `/Applications`.
-  - Tried: turning on both items from the menu, including the macOS permission for notifications; the About window and the version history; a second copy opened from another folder, which says DiscoBar is already open and closes.
-  - Not tried yet: a notification arriving after an ejection or for low disk space; DiscoBar opening after you log out and back in; what remains of both settings after an app update.
-- **macOS may treat every new build as a different app**, because an ad hoc signature changes with the code. After an update, check both items in **Settings**. Only a Developer ID signature gives the app a stable identity.
+- **Notifications and Launch at Login have only been partly tried on a real Mac**, with 1.2.1 and then 1.2.2 installed in `/Applications`.
+  - Tried: turning on both items from the menu, including the macOS permission for notifications; the About window and the version history; a second copy opened from another folder, which says DiscoBar is already open and closes; updating the app from 1.2.1 to 1.2.2, after which both items were still on.
+  - Not tried yet: a notification arriving after an ejection or for low disk space; DiscoBar opening after you log out and back in.
+- **macOS may treat every new build as a different app**, because an ad hoc signature changes with the code. Both items stayed on in the one update tried, but this is not guaranteed: after an update, check both items in **Settings**. Only a Developer ID signature gives the app a stable identity.
 - **The release build has never been tested**, only type-checked.
 - **The 15 XCTest tests have never been run.** They need the full Xcode. The checks in `test_static.sh` do run, but they cover the decision logic, not the menu or the disk scanner.
 - **Tested on one Mac only**, with Apple Silicon. Intel Macs and other macOS versions are untested.
@@ -102,7 +102,7 @@ Issues and pull requests are welcome in English or Italian. Start with [CONTRIBU
 
 ## Support the project
 
-DiscoBar is free and open source. If you find it useful, or reuse it in your own project, you can [buy me a beer](https://buymeacoffee.com/thedomix72) 🍺. It is optional and does not buy support, features or priority.
+DiscoBar is free and open source. If you find it useful, or reuse it in your own project, you can [buy me a beer](https://buymeacoffee.com/thedomix72) 🍺. It is optional and does not buy support, features or priority. The same link is in the About window. DiscoBar opens it only when you click it, and never connects to the Internet by itself.
 
 ## Origin and inspiration
 

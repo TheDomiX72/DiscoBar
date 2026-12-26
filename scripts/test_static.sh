@@ -91,6 +91,46 @@ fi
 grep -Fq 'DISCOBAR_RELEASE="${DISCOBAR_RELEASE:-0}"' scripts/build_app.sh
 grep -Fq 'Set :CFBundleIdentifier io.github.thedomix72.discobar.readonly' scripts/build_app.sh
 grep -Fq 'OUT="build/release"' scripts/build_app.sh
+# DiscoBar never uses the network. Its only web address opens in the browser, after a click in the About window.
+about=Sources/DiscoBar/AboutWindow.swift
+count() { grep -rhoE "$1" Sources --include='*.swift' | grep -c . || true; }
+if [[ "$(count '[hH][tT][tT][pP][sS]?:|\b([fF][tT][pP]|[wW][sS][sS]?):|[wW]{3}\.')" -ne 1 ]] ||
+   ! grep -Fxq '    private static let beerPage = URL(string: "https://buymeacoffee.com/thedomix72")!' "$about"; then
+  echo 'The beer page must be the only web address in the app, without parameters' >&2
+  exit 1
+fi
+if [[ "$(count 'openBeerPage')" -ne 2 || "$(count 'beerPage')" -ne 3 ]] ||
+   grep -rnE 'performClick|sendAction\(' Sources --include='*.swift' | grep -vF 'VersionHistoryWindow.swift:' ||
+   ! grep -Fxq '        @objc func openBeerPage() { NSWorkspace.shared.open(beerPage) }' "$about" ||
+   ! grep -Fq 'action: #selector(Actions.openBeerPage))' "$about"; then
+  echo 'The beer page may be opened only by a click on its line' >&2
+  exit 1
+fi
+# The About window opens only from the menu, and no other part of the app asks for a beer.
+if [[ "$(count 'AboutWindow\.show')" -ne 1 || "$(count 'showAbout')" -ne 2 ]] ||
+   ! grep -Fq '@objc private func showAbout(' Sources/DiscoBar/MenuController.swift ||
+   grep -rniE 'birra|beer|🍺|donat|donaz|coffee' Sources --include='*.swift' | grep -vE '^Sources/DiscoBar/(AboutWindow|VersionHistory)\.swift:'; then
+  echo 'The invitation belongs in the About window only' >&2
+  exit 1
+fi
+if grep -rnE 'URLSession|URLRequest|URLComponents|URLProtocol|NSURLConnection|NSURLDownload|CFNetwork|CFHTTP|CFSocket|CFHost|CF(Read|Write)?Stream|(Input|Output)Stream|getStreamsToHost|NetService|NW(Connection|Listener|Browser|PathMonitor|Endpoint)|SCNetwork|WKWebView|NSAppleScript|LSOpen|getaddrinfo|gethostby|[^A-Za-z.](socket|connect|sendto)\(' \
+     Sources --include='*.swift'; then
+  echo 'DiscoBar must not use the network' >&2
+  exit 1
+fi
+# contentsOf: can also download: only the temporary file written by SystemReport may be read this way.
+if [[ "$(count 'contentsOf(URL)?:')" -ne 1 ]] || ! grep -Fq 'Data(contentsOf: outputURL)' Sources/DiscoBar/SystemReport.swift; then
+  echo 'Only SystemReport may read a URL, and only its own file' >&2
+  exit 1
+fi
+frameworks="$(grep -rhE '^[[:space:]]*(@[^ ]+ )*import ' Sources --include='*.swift' | awk '{print $NF}' | sort -u | tr '\n' ' ')"
+commands="$(grep -rhoE '"/(usr|bin|sbin|opt)/[^"]*"' Sources --include='*.swift' | sort -u | tr '\n' ' ')"
+if [[ "$frameworks" != 'AppKit CoreServices DiskArbitration Foundation IOKit ServiceManagement UserNotifications ' ||
+      "$commands" != '"/bin/ps" "/usr/bin/tmutil" "/usr/sbin/diskutil" ' ]]; then
+  printf 'Unexpected framework or command: %s %s\n' "$frameworks" "$commands" >&2
+  exit 1
+fi
+echo 'PASS: one web address, opened only by a click, and no network use'
 TMPDIR="$(mktemp -d)"
 trap 'rm -rf "$TMPDIR"' EXIT
 # Ejector+System.swift and DiskProbe+System.swift stay out: these tests cannot reach a real disk.
