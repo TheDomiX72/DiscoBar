@@ -62,6 +62,7 @@ Le due build non condividono le impostazioni.
 | **Espelli tutti i dischi esterni** | Elenca i dischi e chiede conferma, poi li espelle uno alla volta. I volumi di rete sono esclusi |
 | Puntatore fermo su una riga | Mostra spazio libero e totale, percentuale usata ed eventuale stato Time Machine |
 | **Impostazioni** | Unità, soglia di avviso, notifiche, apertura al login, versione |
+| **Impostazioni > DiscoBar v…** | Apre la finestra Info. Lì un clic sulla versione mostra la Cronologia, con tutte le modifiche di ogni versione |
 
 **Notifiche** e **Apri al login** sono spente finché non le attivi in **Impostazioni**:
 

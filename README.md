@@ -62,6 +62,7 @@ The two builds do not share settings.
 | **Eject All External Disks** | Lists the disks and asks, then ejects them one at a time. Network volumes are not included |
 | Hover over a row | Shows free and total space, the percentage used and any Time Machine status |
 | **Settings** | Units, low-space threshold, notifications, launch at login, version |
+| **Settings > DiscoBar v…** | Opens the About window. Click the version there to see every change in every version |
 
 **Notifications** and **Launch at Login** are off until you turn them on in **Settings**:
 

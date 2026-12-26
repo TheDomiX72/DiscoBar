@@ -268,8 +268,7 @@ final class MenuController: NSObject, NSMenuDelegate {
         sub.addItem(login)
 
         sub.addItem(.separator())
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
-        sub.addItem(makeItem("DiscoBar " + tr("versione", "version") + " \(version)", #selector(showAbout)))
+        sub.addItem(makeItem("DiscoBar " + AppVersion.current.label, #selector(showAbout)))
 
         root.submenu = sub
         return root

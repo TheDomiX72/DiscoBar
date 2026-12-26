@@ -24,7 +24,8 @@ DiscoBar is a single AppKit process with no Dock icon and no dependencies outsid
 | `LoginItemState.swift`, `LoginItem+System.swift` | What the Launch at Login item shows, and the real macOS login item behind it |
 | `SingleInstance.swift` | Keeps one copy open when two are started from different folders |
 | `ResourceFooter.swift`, `ProcessResourceSample.swift`, `ResourceHealthPolicy.swift` | DiscoBar's own CPU, memory and uptime, sampled only while the menu is open |
-| `AboutWindow.swift` | About window |
+| `AboutWindow.swift`, `VersionHistoryWindow.swift`, `ClosablePanel.swift` | About window, version history window, and the panel they share |
+| `AppVersion.swift`, `VersionHistory.swift` | Current version and date, read from `Info.plist`; every version with its changes in Italian and English |
 | `Support.swift` | Settings, formatting, English and Italian text |
 | `DiskSpacePolicy.swift` | Free space, threshold and warning logic |
 | `APFSRolePolicy.swift` | APFS roles and Time Machine status |
@@ -48,6 +49,10 @@ Both builds are called DiscoBar and run the same code: `test_static.sh` rejects 
 
 The separate identifiers keep the settings of the two builds apart. The default one still ends in `readonly`, from when that build could not eject: changing it would lose the saved settings.
 
+## Versions
+
+`Info.plist` is the only source of the current version, its date and its build number. `VersionHistory.swift` holds the text shown in the app, so it needs no network and no resource files. `test_static.sh` compares both with `CHANGELOG.md`. The numbering rule is in [CONTRIBUTING.md](../CONTRIBUTING.md#versions).
+
 ## Notifications and launch at login
 
 - The check marks come from macOS, not from a saved preference. The notification permission is read again every time the menu opens, the login item every time the menu is built.
@@ -59,7 +64,7 @@ The separate identifiers keep the settings of the two builds apart. The default 
 
 | What | How |
 |---|---|
-| `Tests/smoke` | 372 checks on the policies, on the whole ejection path with an invented Mac, on the states of the menu items and on the language of macOS messages, run by `scripts/test_static.sh` |
+| `Tests/smoke` | 390 checks on the policies, on the whole ejection path with an invented Mac, on the states of the menu items, on versions and dates and on the language of macOS messages, run by `scripts/test_static.sh` |
 | `scripts/test_static.sh` | Also checks script syntax and searches the source for the safety barriers |
 | `Tests/DiscoBarTests` | 15 XCTest tests, never run so far: they need the full Xcode |
 

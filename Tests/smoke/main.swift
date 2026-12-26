@@ -7,6 +7,12 @@ if CommandLine.arguments.contains("--language") {
     exit(0)
 }
 
+// Usato da test_static.sh: "versione data" di ogni voce della Cronologia, dalla più recente.
+if CommandLine.arguments.contains("--versions") {
+    for release in Release.all { print(release.version, release.date.iso) }
+    exit(0)
+}
+
 func check(_ ok: @autoclosure () -> Bool, _ name: String) {
     guard ok() else { fatalError("FAILED: \(name)") }
     print("PASS: \(name)")
@@ -463,5 +469,6 @@ check(tmutilReport(["Destinations": [["Kind": "Network", "URL": 3]]]) == nil, "t
 check(tmutilReport(["Destinations": [["Kind": "Nuovo"]]])?.networkURLs == [""]
     && tmutilReport(["Destinations": [["Kind": "Nuovo", "MountPoint": "/Volumes/A"]]])?.networkURLs == [], "tmutil unknown unmounted destination counts as network")
 
+runVersionTests()
 runMenuStateTests()
 runEjectionTests()
