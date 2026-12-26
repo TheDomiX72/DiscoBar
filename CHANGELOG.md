@@ -8,6 +8,20 @@ No version has been published as a downloadable app.
 
 > The commits of 1.1.2 and 1.2.0 still say 1.1.1 in `Info.plist`, so apps built from them show 1.1.1. The numbers were assigned later, and the Git history has not been rewritten.
 
+## 1.2.2 – 2026-12-26
+
+An optional "Buy me a beer" link in the About window.
+
+### Added
+- "Buy me a beer" below the signature in the About window. A click opens `https://buymeacoffee.com/thedomix72` in the default browser. It is optional and unlocks nothing.
+- In the About window, Tab moves between the version and the beer link, and the space bar opens the selected one.
+
+### Technical
+- The address is written once, in `AboutWindow.swift`, without parameters. DiscoBar still makes no network requests and does not count clicks.
+- VoiceOver gets the line as a link. Tab reaches both lines even when keyboard navigation is off in macOS.
+- `test_static.sh` allows one web address in the app, opened only from a click. It rejects network APIs, unexpected frameworks and commands, and invitations anywhere else in the app.
+- `CFBundleVersion` is 7.
+
 ## 1.2.1 – 2026-12-26
 
 Notifications, launch at login and version history.

@@ -23,6 +23,14 @@ struct Release {
     }
 
     static let all: [Release] = [
+        Release("1.2.2", "2026-12-26", Bilingual("Una birra per chi ha creato DiscoBar", "A beer for the author of DiscoBar"), [
+            Bilingual("Nella finestra Info, sotto la firma, c'è la riga \"Offrimi una birra\". È facoltativa e non sblocca nulla.",
+                      "In the About window, below the signature, there is a \"Buy me a beer\" line. It is optional and unlocks nothing."),
+            Bilingual("Un clic su quella riga apre una pagina web nel tuo browser. DiscoBar non si collega a Internet da sola e non conta i clic.",
+                      "Clicking that line opens a web page in your browser. DiscoBar never connects to the Internet by itself and does not count clicks."),
+            Bilingual("Nella finestra Info il tasto Tab passa dalla versione alla birra e la barra spaziatrice apre la riga selezionata.",
+                      "In the About window, Tab moves between the version and the beer line, and the space bar opens the selected one.")
+        ]),
         Release("1.2.1", "2026-12-26", Bilingual("Notifiche, apertura al login e Cronologia", "Notifications, launch at login and version history"), [
             Bilingual("Puoi attivare le notifiche: ti avvisano quando un disco sta finendo lo spazio e quando un'espulsione è riuscita.",
                       "You can turn on notifications: they tell you when a disk is running out of space and when an ejection is complete."),
