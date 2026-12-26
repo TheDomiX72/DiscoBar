@@ -1,55 +1,45 @@
 import AppKit
 
-/// Pannello "Info su DiscoBar": icona, versione e mese di rilascio, firma. Si chiude con il pulsante rosso,
-/// con "Chiudi" o con Esc. Non è modale: l'app continua ad aggiornarsi in background.
-private final class AboutPanel: NSPanel {
-    override var canBecomeKey: Bool { true }
-    override func cancelOperation(_ sender: Any?) { close() }   // Esc
-}
-
+/// Pannello "Info su DiscoBar": icona, versione e giorno di rilascio, firma.
+/// La riga della versione apre la Cronologia.
 enum AboutWindow {
-    private static var panel: AboutPanel?
+    private static let actions = Actions()
+    private static let panel = makePanel()
 
-    static func show() {
-        if panel == nil { panel = makePanel() }
-        guard let p = panel else { return }
-        if !p.isVisible { p.center() }
-        activateApp()
-        p.makeKeyAndOrderFront(nil)
+    static func show() { panel.present() }
+
+    private final class Actions: NSObject {
+        @objc func showHistory() { VersionHistoryWindow.show() }
     }
 
-    private static func activateApp() {
-        // App "accessoria" (senza Dock): va portata in primo piano a mano.
-        if #available(macOS 14.0, *) { NSApp.activate() }
-        else { NSApp.activate(ignoringOtherApps: true) }
-    }
-
-    private static func makePanel() -> AboutPanel {
-        let info = Bundle.main.infoDictionary
-        let version = info?["CFBundleShortVersionString"] as? String ?? "dev"
-        let date = info?["DiscoBarReleaseDate"] as? String
-        let titleText = "DiscoBar " + version
-            + (date.map { " - \($0)" } ?? "")
-
-        let size = NSSize(width: 320, height: 232)
-        let p = AboutPanel(contentRect: NSRect(origin: .zero, size: size),
-                           styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        p.title = tr("Info su DiscoBar", "About DiscoBar")
-        p.isReleasedWhenClosed = false
-        p.hidesOnDeactivate = false
-        p.level = .floating
+    private static func makePanel() -> ClosablePanel {
+        let size = NSSize(width: 320, height: 256)
+        let p = ClosablePanel(title: tr("Info su DiscoBar", "About DiscoBar"), size: size)
         let content = p.contentView!
 
-        let icon = NSImageView(frame: NSRect(x: (size.width - 104) / 2, y: 112, width: 104, height: 104))
+        let icon = NSImageView(frame: NSRect(x: (size.width - 104) / 2, y: 138, width: 104, height: 104))
         icon.image = NSApp.applicationIconImage
         icon.imageScaling = .scaleProportionallyUpOrDown
         content.addSubview(icon)
 
-        let title = NSTextField(labelWithString: titleText)
+        let title = NSTextField(labelWithString: "DiscoBar")
         title.font = .boldSystemFont(ofSize: 17)
         title.alignment = .center
-        title.frame = NSRect(x: 10, y: 80, width: size.width - 20, height: 24)
+        title.frame = NSRect(x: 10, y: 108, width: size.width - 20, height: 24)
         content.addSubview(title)
+
+        let current = AppVersion.current
+        let version = NSButton(title: "", target: actions, action: #selector(Actions.showHistory))
+        version.isBordered = false
+        version.attributedTitle = NSAttributedString(string: current.labelWithDate, attributes: [
+            .font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.linkColor,
+            .underlineStyle: NSUnderlineStyle.single.rawValue
+        ])
+        version.toolTip = tr("Apri la Cronologia", "Open the version history")
+        version.setAccessibilityLabel(current.labelWithDate + ". " + tr("Apri la Cronologia", "Open the version history"))
+        version.sizeToFit()
+        version.frame = NSRect(x: (size.width - version.frame.width) / 2, y: 82, width: version.frame.width, height: 22)
+        content.addSubview(version)
 
         let credit = NSTextField(labelWithString: "made with ❤️ by TheDomiX")
         credit.font = .systemFont(ofSize: 13)
@@ -58,12 +48,12 @@ enum AboutWindow {
         credit.frame = NSRect(x: 10, y: 54, width: size.width - 20, height: 20)
         content.addSubview(credit)
 
-        let close = NSButton(title: tr("Chiudi", "Close"), target: p, action: #selector(NSWindow.performClose(_:)))
-        close.bezelStyle = .rounded
-        close.keyEquivalent = "\r"
+        let close = p.makeCloseButton()
         close.frame = NSRect(x: (size.width - 96) / 2, y: 14, width: 96, height: 28)
         content.addSubview(close)
 
+        // Da tastiera: la barra spaziatrice apre la Cronologia, Invio chiude.
+        p.initialFirstResponder = version
         return p
     }
 }

@@ -40,13 +40,11 @@ Servono macOS 13 o successivo e i Command Line Tools di Apple con Swift 5.9 o su
 open build/DiscoBar.app
 ```
 
-DiscoBar si avvia dalla cartella `build` e non va messa in `/Applications`. Per chiuderla scegli **Esci** dal suo menu.
+DiscoBar si avvia dalla cartella `build`. Deve stare in `/Applications` solo per usare **Apri al login**. Per chiuderla scegli **Esci** dal suo menu.
 
 | | Predefinita | Release (`DISCOBAR_RELEASE=1`) |
 |---|---|---|
-| Espulsione | Attiva | Attiva |
-| Notifiche di spazio in esaurimento | Disabilitate | Attive, mai provate |
-| Apertura al login | Disabilitata | Attiva, mai provata |
+| Espulsione, notifiche, apertura al login | Disponibili | Disponibili |
 | Firma | Ad hoc, per il proprio Mac | Richiede un certificato Developer ID |
 | App | `build/DiscoBar.app` | `build/release/DiscoBar.app` |
 
@@ -64,12 +62,23 @@ Le due build non condividono le impostazioni.
 | **Espelli tutti i dischi esterni** | Elenca i dischi e chiede conferma, poi li espelle uno alla volta. I volumi di rete sono esclusi |
 | Puntatore fermo su una riga | Mostra spazio libero e totale, percentuale usata ed eventuale stato Time Machine |
 | **Impostazioni** | Unità, soglia di avviso, notifiche, apertura al login, versione |
+| **Impostazioni > DiscoBar v…** | Apre la finestra Info. Lì un clic sulla versione mostra la Cronologia, con tutte le modifiche di ogni versione |
+
+**Notifiche** e **Apri al login** sono spente finché non le attivi in **Impostazioni**:
+
+- **Notifiche** avvisa quando un disco sta finendo lo spazio e quando un'espulsione è completata. macOS chiede il permesso al primo clic. Se lo neghi, la voce lo dice e apre Impostazioni di Sistema.
+- **Apri al login** mostra lo stato riferito da macOS, compreso "approvazione richiesta". Se hai già aggiunto DiscoBar a mano agli elementi login, lo dice invece di aggiungerla due volte.
+
+Resta aperta una sola copia di DiscoBar. Se ne apri una seconda da un'altra cartella, ti avvisa e si chiude.
 
 ## Limiti noti
 
 - **L'espulsione non è ancora stata provata su dischi USB fisici, dischi Time Machine reali e volumi di rete.** È stata provata su immagini disco APFS, HFS+ ed exFAT e su una scheda SD in formato ext4, con un driver di terze parti.
 - **Alcuni dischi vengono rifiutati di proposito**: volumi RAID, Fusion e Xsan, e dischi con una partizione non montata che è HFS+ o di tipo sconosciuto. Per questi si usa il Finder.
-- **Le notifiche non sono mai state provate.** La build predefinita le disattiva nel codice.
+- **Notifiche e Apri al login sono state provate solo in parte su un Mac reale**, con la 1.2.1 installata in `/Applications`.
+  - Provato: attivazione delle due voci dal menu, compreso il permesso di macOS per le notifiche; finestra Info e Cronologia; seconda copia aperta da un'altra cartella, che avvisa e si chiude.
+  - Non ancora provato: arrivo della notifica dopo un'espulsione o per spazio in esaurimento; apertura di DiscoBar dopo l'uscita e il rientro nella sessione; che cosa resta delle due impostazioni dopo un aggiornamento dell'app.
+- **macOS può considerare ogni nuova build un'app diversa**, perché la firma ad hoc cambia insieme al codice. Dopo un aggiornamento controlla le due voci in **Impostazioni**. Solo una firma Developer ID dà all'app un'identità stabile.
 - **La release non è mai stata provata**: ne è stato controllato solo il codice, senza avviarla.
 - **I 15 test XCTest non sono mai stati eseguiti.** Richiedono Xcode completo. I controlli di `test_static.sh` vengono eseguiti, ma riguardano la logica di decisione, non il menu né la lettura dei dischi.
 - **Provata su un solo Mac**, con Apple Silicon. Mac Intel e altre versioni di macOS non sono stati provati.

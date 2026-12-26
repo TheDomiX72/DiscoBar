@@ -1,5 +1,4 @@
 import AppKit
-import ServiceManagement
 
 final class MenuController: NSObject, NSMenuDelegate {
     private let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -8,7 +7,9 @@ final class MenuController: NSObject, NSMenuDelegate {
     private let resourceMonitor = ResourceFooterMonitor()
     private var resourceFooter: ResourceFooterView?
     private let queue = DispatchQueue(label: "discobar.scan", qos: .utility)
-    private let alerts = LowSpaceMonitor()
+    private let notifier = Notifier()
+    private lazy var alerts = LowSpaceMonitor(notifier: notifier)
+    private var notificationItem: NSMenuItem?
     private var timer: DispatchSourceTimer?
     private var pendingSystemUpdate: DispatchWorkItem?
     private var volumes: [VolumeInfo] = []
@@ -41,6 +42,9 @@ final class MenuController: NSObject, NSMenuDelegate {
                      NSWorkspace.didRenameVolumeNotification, NSWorkspace.didWakeNotification] {
             nc.addObserver(self, selector: #selector(systemChanged), name: name, object: nil)
         }
+
+        notifier.onChange = { [weak self] in self?.updateNotificationItem() }
+        notifier.refresh()
 
         queue.async { [weak self] in
             self?.scanner.reloadTimeMachine()
@@ -154,6 +158,7 @@ final class MenuController: NSObject, NSMenuDelegate {
     func menuWillOpen(_ menu: NSMenu) {
         menuIsOpen = true
         if let footer = resourceFooter { resourceMonitor.start(view: footer) }
+        notifier.refresh()
         refresh()
     }
     func menuDidClose(_ menu: NSMenu) {
@@ -250,38 +255,32 @@ final class MenuController: NSObject, NSMenuDelegate {
         lowRoot.submenu = lowMenu
         sub.addItem(lowRoot)
 
-        // Stessa condizione di LowSpaceMonitor. La preferenza salvata non cambia.
-        let unavailable = AppMode.isLab || Bundle.main.bundleURL.pathExtension != "app"
-        let notif = makeItem(tr("Notifiche", "Notifications"), #selector(toggleNotifications))
-        if unavailable {
-            notif.isEnabled = false
-            notif.toolTip = tr("Non disponibile in questa versione", "Unavailable in this build")
-        } else {
-            notif.state = Settings.notificationsEnabled ? .on : .off
-        }
-        sub.addItem(notif)
+        let notifications = makeItem("", #selector(toggleNotifications))
+        sub.addItem(notifications)
+        notificationItem = notifications
+        updateNotificationItem()
 
-        let login = makeItem(tr("Apri al login", "Launch at Login"), #selector(toggleLogin))
-        if unavailable {
-            login.isEnabled = false
-            login.toolTip = tr("Non disponibile in questa versione", "Unavailable in this build")
-        } else {
-            let status = SMAppService.mainApp.status
-            login.state = status == .enabled ? .on : .off
-            if status == .requiresApproval {
-                login.title = tr("Apri al login · approvazione richiesta", "Launch at Login · approval required")
-                login.toolTip = tr("In attesa di autorizzazione in Impostazioni di Sistema > Generali > Elementi login",
-                                   "Pending approval in System Settings > General > Login Items")
-            }
-        }
+        let state = LoginItem.state
+        let login = makeItem(state.title, #selector(toggleLogin))
+        login.isEnabled = state.isEnabled
+        login.state = state.isChecked ? .on : .off
+        login.toolTip = state.toolTip
         sub.addItem(login)
 
         sub.addItem(.separator())
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
-        sub.addItem(makeItem("DiscoBar " + tr("versione", "version") + " \(version)", #selector(showAbout)))
+        sub.addItem(makeItem("DiscoBar " + AppVersion.current.label, #selector(showAbout)))
 
         root.submenu = sub
         return root
+    }
+
+    /// Il permesso arriva da macOS un attimo dopo: la voce si corregge anche a menu aperto.
+    private func updateNotificationItem() {
+        let state = notifier.state
+        notificationItem?.title = state.title
+        notificationItem?.isEnabled = state.isEnabled
+        notificationItem?.state = state.isChecked ? .on : .off
+        notificationItem?.toolTip = state.toolTip
     }
 
     private func makeItem(_ title: String, _ action: Selector) -> NSMenuItem {
@@ -369,7 +368,7 @@ final class MenuController: NSObject, NSMenuDelegate {
                     if let failure {
                         self.showError(title: self.notEjectedTitle(plan.name), details: failure)
                     } else {
-                        self.alerts.notify(title: self.successTitle(plan), body: self.successBody(v, plan))
+                        self.notifier.notify(title: self.successTitle(plan), body: self.successBody(v, plan))
                     }
                 }
             }
@@ -472,7 +471,7 @@ final class MenuController: NSObject, NSMenuDelegate {
             let title = tr("Dischi espulsi: \(total)", "Disks ejected: \(total)")
             finishEjecting(message: failures.isEmpty ? title : nil)
             if failures.isEmpty {
-                alerts.notify(title: title, body: tr("Operazione terminata.", "Operation finished."))
+                notifier.notify(title: title, body: tr("Operazione terminata.", "Operation finished."))
             } else {
                 showError(title: tr("Alcuni dischi non sono stati espulsi", "Some disks were not ejected"),
                           details: failures.joined(separator: "\n\n"))
@@ -501,21 +500,30 @@ final class MenuController: NSObject, NSMenuDelegate {
         refreshRows()
         alerts.evaluate(volumes)
     }
-    @objc private func toggleNotifications(_ s: NSMenuItem) { Settings.notificationsEnabled.toggle() }
+    @objc private func toggleNotifications(_ s: NSMenuItem) {
+        notifier.click { [weak self] error in
+            self?.showError(title: tr("Notifiche non disponibili", "Notifications unavailable"), details: error.localizedDescription)
+        }
+    }
+
+    /// Lo stato si rilegge al clic: può essere cambiato in Impostazioni di Sistema.
     @objc private func toggleLogin(_ s: NSMenuItem) {
-        guard !AppMode.isLab, Bundle.main.bundleURL.pathExtension == "app" else { return }
         do {
-            if SMAppService.mainApp.status == .requiresApproval {
-                SMAppService.openSystemSettingsLoginItems()
-                return
+            switch LoginItem.state.click {
+            case .nothing: return
+            case .openSettings: LoginItem.openSettings()
+            case .unregister: try LoginItem.unregister()
+            case .register:
+                try LoginItem.register()
+                if LoginItem.state == .needsApproval { LoginItem.openSettings() }
             }
-            if SMAppService.mainApp.status == .enabled { try SMAppService.mainApp.unregister() }
-            else { try SMAppService.mainApp.register() }
         } catch {
-            showError(title: tr("Apri al login non disponibile", "Launch at Login unavailable"),
+            // Se l'utente l'aveva vietata, macOS rifiuta e resta in attesa della sua approvazione.
+            if LoginItem.state == .needsApproval { return LoginItem.openSettings() }
+            showError(title: tr("Apri al login non è cambiato", "Launch at Login was not changed"),
                       details: error.localizedDescription + "\n" + tr(
-                        "Verifica che DiscoBar sia in /Applications e controlla Impostazioni di Sistema > Generali > Elementi login.",
-                        "Check that DiscoBar is in /Applications and review System Settings > General > Login Items."))
+                        "Controlla Impostazioni di Sistema > Generali > Elementi login.",
+                        "Check System Settings > General > Login Items."))
         }
     }
 

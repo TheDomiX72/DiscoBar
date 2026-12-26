@@ -8,8 +8,23 @@ for script in scripts/*.sh; do
   bash -n "$script"
 done
 swiftc -frontend -parse Sources/DiscoBar/*.swift
-# Release-only features need an explicit compiler switch.
-grep -q '#if DISCOBAR_PRODUCTION' Sources/DiscoBar/Support.swift
+# Default and release builds run the same code: no feature may depend on the build.
+if grep -rnE '^[[:space:]]*#(if|elseif)|DISCOBAR_PRODUCTION' Sources scripts --include='*.swift' --include='*.sh' | grep -v '^scripts/test_static.sh:'; then
+  echo 'Code must not change with the build' >&2
+  exit 1
+fi
+# Launch at login and the notification permission are each requested in one place, and only after a click.
+login_calls="$(grep -rnE '(mainApp|loginItem\(.*\)|agent\(.*\)|daemon\(.*\))\.(un)?register\(' Sources --include='*.swift' || true)"
+if [[ "$(grep -c . <<<"$login_calls")" -ne 2 ]] || grep -vq '^Sources/DiscoBar/LoginItem+System.swift:' <<<"$login_calls" ||
+   [[ "$(grep -rnF 'LoginItem.register()' Sources --include='*.swift' | grep -c .)" -ne 1 ]] ||
+   ! grep -A 12 -F '@objc private func toggleLogin(' Sources/DiscoBar/MenuController.swift | grep -Fq 'try LoginItem.register()'; then
+  printf 'Launch at login may change only in LoginItem+System.swift, from a click:\n%s\n' "$login_calls" >&2
+  exit 1
+fi
+if [[ "$(grep -rnF 'requestAuthorization(' Sources --include='*.swift' | grep -c .)" -ne 1 ]]; then
+  echo 'The notification permission must be requested in one place' >&2
+  exit 1
+fi
 # Exactly one place in the app can unmount or eject, and it must go through Ejector.
 unmount_calls="$(grep -rnE '(unmountVolume|unmountAndEjectDevice|DADisk(Unmount|Eject)|[^a-zA-Z.]unmount\(2\))' Sources --include='*.swift' || true)"
 if [[ "$(grep -c . <<<"$unmount_calls")" -ne 1 ]] ||
@@ -79,16 +94,41 @@ grep -Fq 'OUT="build/release"' scripts/build_app.sh
 TMPDIR="$(mktemp -d)"
 trap 'rm -rf "$TMPDIR"' EXIT
 # Ejector+System.swift and DiskProbe+System.swift stay out: these tests cannot reach a real disk.
+# LoginItem+System.swift and Notifier.swift stay out too: no login item and no permission request.
 (cd Sources/DiscoBar && swiftc \
   DiskSpacePolicy.swift EjectionSafetyPolicy.swift PhysicalEjectionPolicy.swift APFSPhysicalStorePolicy.swift \
   PhysicalStoreParentPolicy.swift DiskPartitionInventoryPolicy.swift APFSRolePolicy.swift \
   UnmountAuthorizationPolicy.swift ProcessResourceSample.swift ResourceHealthPolicy.swift \
   APFSContainerTopologyPolicy.swift Support.swift SystemReport.swift DiskSnapshot.swift \
   EjectionPolicy.swift EjectionMessages.swift Ejector.swift \
-  ../../Tests/smoke/main.swift ../../Tests/smoke/EjectionTests.swift -o "$TMPDIR/policy-tests")
+  LoginItemState.swift NotificationState.swift SingleInstance.swift AppVersion.swift VersionHistory.swift \
+  ../../Tests/smoke/main.swift ../../Tests/smoke/EjectionTests.swift ../../Tests/smoke/MenuStateTests.swift \
+  ../../Tests/smoke/VersionTests.swift -o "$TMPDIR/policy-tests")
 "$TMPDIR/policy-tests"
+# Same versions, same dates, same order in the app's version history and in the changelog.
+history="$("$TMPDIR/policy-tests" --versions)"
+changelog="$(grep '^## ' CHANGELOG.md | sed -e 's/^## //' -e 's/ – / /')"
+if [[ -z "$history" || "$history" != "$changelog" ]]; then
+  printf 'CHANGELOG.md and the version history differ:\n%s\n' "$(diff <(echo "$changelog") <(echo "$history") || true)" >&2
+  exit 1
+fi
+echo 'PASS: CHANGELOG.md and version history have the same versions and dates'
+# Info.plist is the only source of the current version: no other file in the app may contain one.
+if grep -rnE '"[^"]*[0-9]+\.[0-9]+\.[0-9]+[^"]*"' Sources --include='*.swift' | grep -v '^Sources/DiscoBar/VersionHistory.swift:'; then
+  echo 'Version numbers belong in Info.plist and VersionHistory.swift only' >&2
+  exit 1
+fi
 if [[ "$(uname -s)" == Darwin ]]; then
   plutil -lint Resources/Info.plist Resources/PrivacyInfo.xcprivacy
+  # The newest entry is the version being built, and the build number goes up by one with every version.
+  plist_value() { plutil -extract "$1" raw Resources/Info.plist; }
+  plist_version="$(plist_value CFBundleShortVersionString) $(plist_value DiscoBarReleaseDate)"
+  if [[ "$plist_version" != "$(head -1 <<<"$history")" || "$(plist_value CFBundleVersion)" != "$(grep -c . <<<"$history")" ]]; then
+    printf 'Info.plist says %s (build %s), the version history says %s (version number %s)\n' "$plist_version" \
+      "$(plist_value CFBundleVersion)" "$(head -1 <<<"$history")" "$(grep -c . <<<"$history")" >&2
+    exit 1
+  fi
+  echo 'PASS: Info.plist has the version and date of the newest entry'
   # macOS messages must use the same language as DiscoBar: Italian on an Italian Mac, English on any other.
   grep -Fxq 'AppLanguage.applyToSystemMessages()' Sources/DiscoBar/main.swift
   mkdir -p "$TMPDIR/Language.app/Contents/MacOS"
