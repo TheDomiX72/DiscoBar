@@ -1,9 +1,10 @@
 /// Criterio conservativo per distinguere l'espulsione di un singolo volume
 /// dallo smontaggio dell'intero dispositivo fisico.
-/// 
-/// In una release futura, i physicalDiskIDs dovranno provenire da una mappatura
-/// macOS verificata (APFS physical stores / Disk Arbitration), NON dedotti
+///
+/// I physicalDiskIDs provengono dal registro I/O (DiskProbe), NON sono dedotti
 /// da un nome di volume o dal numero di un container sintetizzato.
+/// EjectionPolicy passa solo il contenuto del disco scelto e il disco di avvio:
+/// un altro disco illeggibile non deve bloccare questo.
 struct PhysicalEjectionVolume: Equatable {
     let id: String
     let physicalDiskIDs: Set<String>?

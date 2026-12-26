@@ -6,14 +6,16 @@ See the free space of every disk connected to your Mac, right from the menu bar.
 
 English · [Italiano](README.it.md)
 
-> **Disk ejection is disabled.** It stays off in every build, release included, until DiscoBar can prove which physical disk it is about to touch. [Why, and what is missing](docs/SAFETY.md). Help is welcome.
+> **Ejection is cautious by design.** DiscoBar checks what is on the physical disk right before acting, never forces, and never ejects a disk that also holds a Time Machine backup. When it cannot check, it refuses and says why. [How it decides](docs/SAFETY.md).
+>
+> It has only been tested with invented disks so far, not with real ones.
 
-<p align="center"><img src="docs/menu-en.png" width="408" alt="DiscoBar menu with five sample disks, grouped as local, external and network. Backup is labelled Time Machine, Travel is shown in red with 4% free, and Eject All External Disks is greyed out."></p>
+<p align="center"><img src="docs/menu-en.png" width="408" alt="DiscoBar menu with five sample disks, grouped as local, external and network. Backup is labelled Time Machine, Travel is shown in red with 4% free. External and network disks have an eject button, except Backup."></p>
 <p align="center"><em>DiscoBar with sample disks: names and sizes are invented.</em></p>
 
 ## Status
 
-DiscoBar is a work in progress. There is no app to download yet: you build it from source. The default build is read-only.
+DiscoBar is a work in progress. There is no app to download yet: you build it from source.
 
 ## What it does
 
@@ -22,6 +24,7 @@ DiscoBar is a work in progress. There is no app to download yet: you build it fr
 - Keeps one volume of your choice visible in the menu bar.
 - Turns the value red when free space drops below a threshold: 5, 10, 15 or 20%.
 - Labels Time Machine volumes, and says so when it could not verify one.
+- Ejects external disks, disk images, optical discs and network volumes, one at a time or all together.
 - Shows its own CPU, memory and uptime at the bottom of the menu.
 - Speaks English and Italian, following the system language.
 
@@ -39,15 +42,15 @@ open build/DiscoBar.app
 
 DiscoBar runs from the `build` folder and does not need to be in `/Applications`. To close it, choose **Quit** from its menu.
 
-| | Default (read-only) | Release (`DISCOBAR_RELEASE=1`) |
+| | Default | Release (`DISCOBAR_RELEASE=1`) |
 |---|---|---|
-| Ejection | Disabled | Disabled |
+| Ejection | Enabled | Enabled |
 | Low-space notifications | Disabled | Enabled, never tested |
 | Launch at login | Disabled | Enabled, never tested |
 | Signature | Ad hoc, for your own Mac | Needs a Developer ID certificate |
 | App | `build/DiscoBar.app` | `build/release/DiscoBar.app` |
 
-The two builds do not share settings. The default one says "read-only" at the top of its menu.
+The two builds do not share settings.
 
 ## How to use it
 
@@ -56,26 +59,30 @@ The two builds do not share settings. The default one says "read-only" at the to
 | Click the menu bar icon | Opens the list of volumes |
 | Click a disk's icon in its row | Shows that disk in the menu bar |
 | Click the rest of the row | Opens the volume in Finder |
+| Click ⏏ | Ejects the whole disk. If it holds other volumes, DiscoBar lists them and asks first |
+| ⌥-click ⏏ | Unmounts that volume only; the disk stays connected |
+| **Eject All External Disks** | Lists the disks and asks, then ejects them one at a time. Network volumes are not included |
 | Hover over a row | Shows free and total space, the percentage used and any Time Machine status |
 | **Settings** | Units, low-space threshold, notifications, launch at login, version |
 
 ## Known limitations
 
-- **Ejection is disabled**, in the release build too. The menu item is visible but greyed out.
+- **Ejection has not been tried on real disks yet.** The checks are tested with invented disks only.
+- **Some disks are refused on purpose**: RAID and Fusion volumes, formats DiscoBar does not recognize (such as NTFS through a third-party driver), and disks with an unmounted HFS+ partition. Use Finder for those.
 - **Notifications have never been tested.** The default build switches them off in code.
 - **The release build has never been tested**, only type-checked.
 - **The 15 XCTest tests have never been run.** They need the full Xcode. The checks in `test_static.sh` do run, but they cover the decision logic, not the menu or the disk scanner.
 - **Tested on one Mac only**, with Apple Silicon. Intel Macs and other macOS versions are untested.
 - **No signed or notarized app is available.**
 - **Time Machine detection has only been checked on real APFS and optical volumes.** HFS+, exFAT, disk images and network volumes are covered by automated checks only.
-- **Two cloned disks can be confused.** If they share the same volume UUID, clicking one may open the other.
+- **Cloned disks cannot be ejected while both are connected.** Two volumes with the same UUID are listed separately, but DiscoBar refuses to eject either.
 - **Accessibility is unverified.** Disk rows respond to the mouse; VoiceOver and keyboard use have not been checked.
 - **Long runs are unmeasured.** Memory settled at about 76 MiB in a 15-minute test.
 - **Binary units are still labelled "GB"**, not "GiB".
 
 ## Contributing
 
-Issues and pull requests are welcome in English or Italian. Start with [CONTRIBUTING.md](CONTRIBUTING.md). The most useful place to help is the list of [missing safety requirements](docs/SAFETY.md#what-is-needed-to-enable-ejection).
+Issues and pull requests are welcome in English or Italian. Start with [CONTRIBUTING.md](CONTRIBUTING.md). Changes to ejection follow the [safety rules](docs/SAFETY.md).
 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Safety](docs/SAFETY.md)

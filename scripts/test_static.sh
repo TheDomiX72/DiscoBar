@@ -8,17 +8,32 @@ for script in scripts/*.sh; do
   bash -n "$script"
 done
 swiftc -frontend -parse Sources/DiscoBar/*.swift
-# Fail closed: release privileges must require an explicit compiler switch.
+# Release-only features need an explicit compiler switch.
 grep -q '#if DISCOBAR_PRODUCTION' Sources/DiscoBar/Support.swift
-grep -q 'guard !AppMode.isLab' Sources/DiscoBar/MenuController.swift
-grep -q 'static let runtimeCertified = false' Sources/DiscoBar/UnmountAuthorizationPolicy.swift
-grep -q 'guard UnmountAuthorizationPolicy.permitsUnmount' Sources/DiscoBar/MenuController.swift
-grep -q 'identityVerified: false' Sources/DiscoBar/MenuController.swift
-grep -q 'fullPhysicalInventoryVerified: false' Sources/DiscoBar/MenuController.swift
-# Unverified Time Machine state must block ejection exactly like a protected volume.
-grep -Fq 'isProtected: v.timeMachineProtection.blocksEjection' Sources/DiscoBar/MenuController.swift
-grep -Fq 'isTimeMachine: v.timeMachineProtection.blocksEjection' Sources/DiscoBar/MenuController.swift
-grep -Fq 'v.timeMachineProtection.blocksEjection' Sources/DiscoBar/VolumeRowView.swift
+# Exactly one place in the app can unmount or eject, and it must go through Ejector.
+unmount_calls="$(grep -rnE '(unmountVolume|unmountAndEjectDevice|DADisk(Unmount|Eject)|[^a-zA-Z.]unmount\(2\))' Sources --include='*.swift' || true)"
+if [[ "$(grep -c . <<<"$unmount_calls")" -ne 1 ]] ||
+   ! grep -Fq 'Sources/DiscoBar/Ejector+System.swift' <<<"$unmount_calls"; then
+  printf 'Only Ejector+System.swift may unmount, once:\n%s\n' "$unmount_calls" >&2
+  exit 1
+fi
+# Never forced: no force options, and no diskutil/umount verbs that change a disk.
+if grep -rnE 'kDADiskUnmountOptionForce|MNT_FORCE|unmountDisk|"(eject|unmount|umount|force|mountDisk|mount)"|/sbin/u?mount' \
+     Sources scripts --include='*.swift' --include='*.sh' | grep -v '^scripts/test_static.sh:'; then
+  echo 'Forced or command-line unmounts are not allowed' >&2
+  exit 1
+fi
+# A permission can only come from EjectionPolicy, computed from fresh readings: no fixed certification values.
+grep -Fq 'fileprivate init(target: VolumeIdentity' Sources/DiscoBar/EjectionPolicy.swift
+grep -Fq 'UnmountAuthorizationPolicy.permitsUnmount(' Sources/DiscoBar/EjectionPolicy.swift
+grep -Fq 'PhysicalEjectionPolicy.permitsWholeDiskEject(' Sources/DiscoBar/EjectionPolicy.swift
+if grep -rnE '(certified|Certified|identityVerified|[iI]nventoryVerified|inventoryIsComplete|isEjectable)(: Bool)? *[:=] *true|isProtected(: Bool)? *[:=] *false' \
+     Sources --include='*.swift'; then
+  echo 'Safety values that allow an ejection must be computed, not fixed' >&2
+  exit 1
+fi
+# The plan is checked again right before acting.
+grep -Fq 'guard fresh == plan, EjectionPolicy.isCurrent(plan, probe: probe)' Sources/DiscoBar/Ejector.swift
 # The topology collector is diagnostics-only; no permission is derived from it.
 grep -Fq 'NON certifica tutte le partizioni' Sources/DiscoBar/APFSContainerTopologyPolicy.swift
 grep -Fq 'Nessuna espulsione autorizzata.' scripts/apfs_topology_main.swift
@@ -57,13 +72,20 @@ if [[ -e Sources/DiscoBar/ResourceMonitorWindow.swift ]] ||
   echo 'Separate resource window must not be present in the single-menu app' >&2
   exit 1
 fi
-# The default build is read-only and keeps its own identifier and folder.
+# The default build keeps its own identifier and folder.
 grep -Fq 'DISCOBAR_RELEASE="${DISCOBAR_RELEASE:-0}"' scripts/build_app.sh
 grep -Fq 'Set :CFBundleIdentifier io.github.thedomix72.discobar.readonly' scripts/build_app.sh
 grep -Fq 'OUT="build/release"' scripts/build_app.sh
 TMPDIR="$(mktemp -d)"
 trap 'rm -rf "$TMPDIR"' EXIT
-swiftc Sources/DiscoBar/DiskSpacePolicy.swift Sources/DiscoBar/EjectionSafetyPolicy.swift Sources/DiscoBar/PhysicalEjectionPolicy.swift Sources/DiscoBar/APFSPhysicalStorePolicy.swift Sources/DiscoBar/PhysicalStoreParentPolicy.swift Sources/DiscoBar/DiskPartitionInventoryPolicy.swift Sources/DiscoBar/APFSRolePolicy.swift Sources/DiscoBar/UnmountAuthorizationPolicy.swift Sources/DiscoBar/ProcessResourceSample.swift Sources/DiscoBar/ResourceHealthPolicy.swift Sources/DiscoBar/APFSContainerTopologyPolicy.swift Tests/smoke/main.swift -o "$TMPDIR/policy-tests"
+# Ejector+System.swift and DiskProbe+System.swift stay out: these tests cannot reach a real disk.
+(cd Sources/DiscoBar && swiftc \
+  DiskSpacePolicy.swift EjectionSafetyPolicy.swift PhysicalEjectionPolicy.swift APFSPhysicalStorePolicy.swift \
+  PhysicalStoreParentPolicy.swift DiskPartitionInventoryPolicy.swift APFSRolePolicy.swift \
+  UnmountAuthorizationPolicy.swift ProcessResourceSample.swift ResourceHealthPolicy.swift \
+  APFSContainerTopologyPolicy.swift Support.swift SystemReport.swift DiskSnapshot.swift \
+  EjectionPolicy.swift EjectionMessages.swift Ejector.swift \
+  ../../Tests/smoke/main.swift ../../Tests/smoke/EjectionTests.swift -o "$TMPDIR/policy-tests")
 "$TMPDIR/policy-tests"
 if [[ "$(uname -s)" == Darwin ]]; then
   plutil -lint Resources/Info.plist Resources/PrivacyInfo.xcprivacy

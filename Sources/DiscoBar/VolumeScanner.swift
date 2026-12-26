@@ -4,7 +4,9 @@ import DiskArbitration
 struct VolumeInfo: Equatable {
     enum Kind: Int { case local, external, network, diskImage, optical }
 
-    let id: String
+    /// UUID o percorso; per i cloni vedi EjectionSafetyPolicy.rowIDs.
+    var id: String
+    let uuid: String?
     let url: URL
     let name: String
     let total: Int64
@@ -14,11 +16,16 @@ struct VolumeInfo: Equatable {
     let isReadOnly: Bool
     let isEjectable: Bool
     let timeMachineProtection: TimeMachineProtection
+    /// Il volume com'era alla lettura: prima di espellere deve essere ancora lo stesso.
+    let identity: VolumeIdentity?
 }
 
 extension VolumeInfo {
     /// Riconosciuto con certezza: serve per l'etichetta, non per autorizzare operazioni.
     var isTimeMachine: Bool { timeMachineProtection == .protected }
+
+    /// Mostra ⏏. Con uno stato "sconosciuto" il pulsante c'è: la verifica al clic rifiuta e spiega perché.
+    var offersEjection: Bool { isEjectable && !isStartup && kind != .local && !isTimeMachine }
 
     var freeFraction: Double { DiskSpacePolicy.freeFraction(total: total, free: free) }
 
@@ -34,7 +41,7 @@ final class VolumeScanner {
     private let session = DASessionCreate(kCFAllocatorDefault)
     private let daLock = NSLock()
     // nil = mai letto o lettura fallita: i volumi interessati risultano "sconosciuti".
-    private var timeMachineMounts: Set<String>?
+    private var destinations: TimeMachineDestinations?
     private var apfsRoles: [String: APFSVolumeRole]?
     private let state = ScanState()
     private let readQueue = DispatchQueue(label: "discobar.read", qos: .utility, attributes: .concurrent)
@@ -47,76 +54,19 @@ final class VolumeScanner {
         .volumeUUIDStringKey
     ]
 
-    // MARK: Time Machine (solo su eventi mount/unmount, mai in polling)
+    // MARK: Time Machine e ruoli APFS (solo su eventi mount/unmount, mai in polling)
+    /// Se una lettura fallisce la scansione prosegue, ma nessun volume interessato risulta "non protetto".
     func reloadTimeMachine() {
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/usr/bin/tmutil")
-        p.arguments = ["destinationinfo", "-X"]
-        // Use a private temporary file instead of a pipe to avoid stdout buffer deadlocks.
-        let outputURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("discobar-tm-\(UUID().uuidString).plist")
-        guard FileManager.default.createFile(atPath: outputURL.path, contents: nil),
-              let output = FileHandle(forWritingAtPath: outputURL.path) else {
-            timeMachineMounts = nil
-            return
-        }
-        defer {
-            try? output.close()
-            try? FileManager.default.removeItem(at: outputURL)
-        }
-        p.standardOutput = output
-        p.standardError = FileHandle.nullDevice
-        let finished = DispatchSemaphore(value: 0)
-        p.terminationHandler = { _ in finished.signal() }
-        do { try p.run() } catch { timeMachineMounts = nil; return }
-        guard finished.wait(timeout: .now() + 4) == .success else {
-            if p.isRunning { p.terminate() }
-            // Failure is non-fatal: disk scanning proceeds, but no volume is considered unprotected.
-            timeMachineMounts = nil
-            return
-        }
-        guard p.terminationStatus == 0,
-              let data = try? Data(contentsOf: outputURL)
-        else { timeMachineMounts = nil; return }
-        timeMachineMounts = APFSRolePolicy.timeMachineMounts(fromPlist: data)
+        destinations = SystemReport.timeMachine.read(timeout: 4)
+            .flatMap(APFSRolePolicy.timeMachineDestinations(fromPlist:))
+        state.forgetBackupFolders()
     }
 
-
-    // MARK: Ruoli APFS (solo avvio/eventi mount, mai nel polling di 30 secondi)
-    /// Legge il solo elenco locale APFS e identifica i volumi Backup / Sidecar.
-    /// Timeout finito e output su file per non bloccare sui pipe pieni.
     func reloadAPFSRoles() {
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/usr/sbin/diskutil")
-        p.arguments = ["apfs", "list"]
-        let outputURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("discobar-apfs-\(UUID().uuidString).txt")
-        guard FileManager.default.createFile(atPath: outputURL.path, contents: nil),
-              let output = FileHandle(forWritingAtPath: outputURL.path) else {
-            apfsRoles = nil
-            return
-        }
-        defer {
-            try? output.close()
-            try? FileManager.default.removeItem(at: outputURL)
-        }
-        p.standardOutput = output
-        p.standardError = FileHandle.nullDevice
-        let finished = DispatchSemaphore(value: 0)
-        p.terminationHandler = { _ in finished.signal() }
-        do { try p.run() } catch { apfsRoles = nil; return }
-        guard finished.wait(timeout: .now() + 4) == .success else {
-            if p.isRunning { p.terminate() }
-            apfsRoles = nil
-            return
-        }
-        guard p.terminationStatus == 0,
-              let data = try? Data(contentsOf: outputURL),
-              let report = String(data: data, encoding: .utf8) else {
-            apfsRoles = nil
-            return
-        }
-        apfsRoles = APFSRolePolicy.parse(report)
+        apfsRoles = SystemReport.apfs.read(timeout: 4)
+            .flatMap { try? PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: Any] }
+            .flatMap(APFSContainerTopologyPolicy.parse(plist:))?
+            .reduce(into: [:]) { $0.merge($1.volumeRoles) { _, new in new } }
     }
 
     // MARK: Scansione
@@ -126,24 +76,29 @@ final class VolumeScanner {
         guard let urls = FileManager.default.mountedVolumeURLs(
             includingResourceValuesForKeys: nil, options: [.skipHiddenVolumes]) else { return [] }
 
-        let tm = timeMachineMounts
+        let destinations = destinations
         let roles = apfsRoles
+        let mounts = DiskProbe.mountedFileSystems()
         let group = DispatchGroup()
         for url in urls {
             guard state.begin(url.path) else { continue }   // lettura precedente ancora pendente
             group.enter()
             readQueue.async { [self] in
-                state.finish(url.path, makeInfo(url, timeMachine: tm, apfsRoles: roles))
+                state.finish(url.path, makeInfo(url, mounts: mounts, destinations: destinations, apfsRoles: roles))
                 group.leave()
             }
         }
         _ = group.wait(timeout: .now() + 3)
 
-        return state.snapshot(paths: urls.map(\.path))
-            .sorted { ($0.kind.rawValue, $0.name.lowercased()) < ($1.kind.rawValue, $1.name.lowercased()) }
+        var volumes = state.snapshot(paths: urls.map(\.path))
+        for (index, id) in EjectionSafetyPolicy.rowIDs(volumes.map { ($0.uuid, $0.url.path) }).enumerated() {
+            volumes[index].id = id
+        }
+        return volumes.sorted { ($0.kind.rawValue, $0.name.lowercased()) < ($1.kind.rawValue, $1.name.lowercased()) }
     }
 
-    private func makeInfo(_ url: URL, timeMachine: Set<String>?, apfsRoles: [String: APFSVolumeRole]?) -> VolumeInfo? {
+    private func makeInfo(_ url: URL, mounts: [MountedFileSystem], destinations: TimeMachineDestinations?,
+                          apfsRoles: [String: APFSVolumeRole]?) -> VolumeInfo? {
         guard let v = try? url.resourceValues(forKeys: Set(Self.keys)) else { return nil }
         let total = Int64(v.volumeTotalCapacity ?? 0)
         guard total > 0 else { return nil }
@@ -176,8 +131,12 @@ final class VolumeScanner {
 
         let daEjectable = (desc?[kDADiskDescriptionMediaEjectableKey as String] as? Bool) ?? false
 
+        let identity = VolumeIdentity(path: url.path, mounts: mounts, mediaID: DiskProbe.mediaID)
+        let fileSystem = desc?[kDADiskDescriptionVolumeKindKey as String] as? String
+
         return VolumeInfo(
             id: v.volumeUUIDString ?? url.path,
+            uuid: v.volumeUUIDString,
             url: url,
             name: v.volumeLocalizedName ?? v.volumeName ?? url.lastPathComponent,
             total: total,
@@ -191,11 +150,14 @@ final class VolumeScanner {
             timeMachineProtection: APFSRolePolicy.protection(
                 mountPath: url.path,
                 bsdName: metadata?.bsdName,
-                fileSystem: desc?[kDADiskDescriptionVolumeKindKey as String] as? String,
+                fileSystem: fileSystem,
                 isNetwork: kind == .network,
-                destinations: timeMachine,
-                roles: apfsRoles
-            )
+                destinations: destinations,
+                roles: apfsRoles,
+                hasBackupFolder: fileSystem == "hfs" ? state.backupFolder(at: url.path, mediaID: identity?.mediaID) : nil,
+                networkSource: identity?.mount.source
+            ),
+            identity: identity
         )
     }
 
@@ -220,6 +182,7 @@ private final class ScanState: @unchecked Sendable {
     private let lock = NSLock()
     private var cache: [String: VolumeInfo] = [:]
     private var inFlight = Set<String>()
+    private var backupFolders: [UInt64: Bool] = [:]
 
     func begin(_ path: String) -> Bool {
         lock.lock(); defer { lock.unlock() }
@@ -230,6 +193,25 @@ private final class ScanState: @unchecked Sendable {
         lock.lock(); defer { lock.unlock() }
         inFlight.remove(path)
         cache[path] = info
+    }
+
+    /// Una sola ricerca per ogni volume HFS+ montato: ripeterla ogni 30 s potrebbe tenere sveglio il disco.
+    /// Al clic su ⏏ la ricerca viene comunque rifatta.
+    func backupFolder(at path: String, mediaID: UInt64?) -> Bool? {
+        guard let mediaID else { return nil }
+        lock.lock()
+        let known = backupFolders[mediaID]
+        lock.unlock()
+        if let known { return known }
+        let found = DiskProbe.hasBackupFolder(at: path)
+        lock.lock(); defer { lock.unlock() }
+        backupFolders[mediaID] = found
+        return found
+    }
+
+    func forgetBackupFolders() {
+        lock.lock(); defer { lock.unlock() }
+        backupFolders.removeAll()
     }
 
     func snapshot(paths: [String]) -> [VolumeInfo] {

@@ -99,47 +99,29 @@ final class DiskSpacePolicyTests: XCTestCase {
     }
 
     func testAPFSBackupRoleClassification() {
-        let report = """
-        | APFS Volume Disk (Role): disk3s1 (No specific role)
-        | APFS Volume Disk (Role): disk4s1 (System)
-        | APFS Volume Disk (Role): disk4s5 (Data)
-          APFS Volume Disk (Role): disk6s1 (Backup)
-        """
-        let roles = APFSRolePolicy.parse(report)
-        XCTAssertEqual(roles?.count, 4)
-        XCTAssertEqual(roles?["disk6s1"], .backup)
-        XCTAssertTrue(roles?["disk6s1"]?.isTimeMachineRelated == true)
-        XCTAssertTrue(APFSRolePolicy.isTimeMachine(mountListed: false, bsdName: "disk6s1", roles: roles ?? [:]))
-        XCTAssertTrue(APFSRolePolicy.isTimeMachine(mountListed: true, bsdName: nil, roles: [:]))
-        XCTAssertFalse(APFSRolePolicy.isTimeMachine(mountListed: false, bsdName: "disk4s5", roles: roles ?? [:]))
-        XCTAssertFalse(roles?["disk4s1"]?.isTimeMachineRelated == true)
-        XCTAssertFalse(roles?["disk4s5"]?.isTimeMachineRelated == true)
-        XCTAssertEqual(APFSRolePolicy.parse("APFS Volume Disk (Role): disk8s1 (Sidecar)")?["disk8s1"], .sidecar)
-        XCTAssertNil(APFSRolePolicy.parse("APFS Volume Disk (Role): disk6s1 (Backup)\nAPFS Volume Disk (Role): disk6s1 (Backup)"))
-        XCTAssertNil(APFSRolePolicy.parse("APFS Volume Disk (Role): disk6s1 Backup"))
+        func role(_ value: Any?) -> APFSVolumeRole { APFSVolumeRole(plistValue: value) }
+        XCTAssertTrue(role(["Backup"]).isTimeMachineRelated)
+        XCTAssertTrue(role(["Sidecar"]).isTimeMachineRelated)
+        XCTAssertEqual(role(["Data"]), .data)
+        XCTAssertEqual(role(["Update"]), .otherSystem)
+        XCTAssertEqual(role([String]()), .noSpecificRole)
+        XCTAssertEqual(role(["Ruolo nuovo"]), .unknown)
+        XCTAssertEqual(role(nil), .unknown)
     }
 
     func testUnmountAuthorizationFailClosed() {
-        func permitted(_ lab: Bool = false, _ ejectable: Bool = true,
-                       _ protected: Bool = false, _ whole: Bool = false,
-                       _ identity: Bool = true, _ complete: Bool = true,
-                       _ certified: Bool = true) -> Bool {
+        func permitted(ejectable: Bool = true, protected: Bool = false, whole: Bool = true,
+                       identity: Bool = true, complete: Bool = true) -> Bool {
             UnmountAuthorizationPolicy.permitsUnmount(
-                isLab: lab, isEjectable: ejectable, isProtected: protected,
-                wholeDisk: whole, identityVerified: identity,
-                fullPhysicalInventoryVerified: complete, certified: certified)
+                isEjectable: ejectable, isProtected: protected, wholeDisk: whole,
+                identityVerified: identity, fullPhysicalInventoryVerified: complete)
         }
-        XCTAssertFalse(UnmountAuthorizationPolicy.runtimeCertified)
-        XCTAssertFalse(UnmountAuthorizationPolicy.permitsUnmount(
-            isLab: false, isEjectable: true, isProtected: false,
-            wholeDisk: false, identityVerified: true, fullPhysicalInventoryVerified: true))
-        XCTAssertFalse(permitted(true))
-        XCTAssertFalse(permitted(false, false))
-        XCTAssertFalse(permitted(false, true, true))
-        XCTAssertFalse(permitted(false, true, false, false, false))
-        XCTAssertFalse(permitted(false, true, false, true, true, false))
         XCTAssertTrue(permitted())
-        XCTAssertTrue(permitted(false, true, false, true, true, true))
+        XCTAssertTrue(permitted(whole: false, complete: false))
+        XCTAssertFalse(permitted(ejectable: false))
+        XCTAssertFalse(permitted(protected: true))
+        XCTAssertFalse(permitted(identity: false))
+        XCTAssertFalse(permitted(complete: false))
     }
 
     func testResourceMonitorParsesLocalizedPS() {

@@ -1,7 +1,8 @@
 import Foundation
 
-/// Mappa diagnostica APFS: container sintetizzato -> physical store -> disco hardware.
-/// NON certifica tutte le partizioni e NON autorizza alcuna espulsione.
+/// Mappa APFS: container sintetizzato -> physical store -> disco hardware.
+/// Da sola NON certifica tutte le partizioni e NON autorizza alcuna espulsione:
+/// EjectionPolicy la confronta con l'inventario delle partizioni e con il registro I/O.
 struct APFSContainerTopology: Equatable {
     let containerID: String
     let physicalStoreIDs: Set<String>
@@ -81,6 +82,61 @@ enum APFSContainerTopologyPolicy {
                                   physicalStoreIDs: $0.stores,
                                   volumeRoles: $0.roles)
         }.sorted { $0.containerID < $1.containerID }
+    }
+
+    /// Interpreta "diskutil apfs list -plist". nil = formato inatteso.
+    /// Se è illeggibile solo il ruolo di un volume, quel volume è .unknown e gli altri restano validi.
+    static func parse(plist: [String: Any]) -> [APFSContainerTopology]? {
+        guard let containers = plist["Containers"] as? [[String: Any]] else { return nil }
+        var seen = Set<String>()
+        func identifier(_ row: [String: Any], _ key: String = "DeviceIdentifier") -> String? {
+            guard let id = row[key] as? String, APFSPhysicalStorePolicy.isValidBSDIdentifier(id),
+                  seen.insert(id).inserted else { return nil }
+            return id
+        }
+        var groups: [APFSContainerTopology] = []
+        for container in containers {
+            guard let id = identifier(container, "ContainerReference"), DiskPartitionInventoryPolicy.isWholeDisk(id),
+                  let storeRows = container["PhysicalStores"] as? [[String: Any]], !storeRows.isEmpty,
+                  let volumeRows = container["Volumes"] as? [[String: Any]] else { return nil }
+            let stores = storeRows.compactMap { identifier($0) }
+            guard stores.count == storeRows.count else { return nil }
+            var roles: [String: APFSVolumeRole] = [:]
+            for row in volumeRows {
+                guard let volume = identifier(row), volume.hasPrefix(id + "s") else { return nil }
+                roles[volume] = APFSVolumeRole(plistValue: row["Roles"])
+            }
+            groups.append(APFSContainerTopology(containerID: id, physicalStoreIDs: Set(stores), volumeRoles: roles))
+        }
+        return groups.sorted { $0.containerID < $1.containerID }
+    }
+
+    /// Collega i container ai dischi fisici usando l'inventario delle partizioni.
+    /// Un container che i due report descrivono in modo diverso viene omesso, non indovinato:
+    /// la sua partizione resta senza collegamento e blocca soltanto il disco che la contiene.
+    static func resolve(_ groups: [APFSContainerTopology],
+                        inventory: DiskPartitionInventory) -> [APFSPhysicalLink] {
+        groups.compactMap { group in
+            let listed = inventory.entries.filter { $0.containerID == group.containerID && $0.kind == .apfsVolume }
+            guard inventory.physicalStores[group.containerID] == group.physicalStoreIDs,
+                  Set(listed.map { baseVolume(of: $0.id) }) == Set(group.volumeRoles.keys) else { return nil }
+            var disks = Set<String>()
+            for store in group.physicalStoreIDs {
+                if let partition = inventory.entries.first(where: { $0.id == store && $0.kind == .partition }) {
+                    disks.insert(partition.containerID)
+                } else if inventory.wholeDisks.contains(store) {
+                    disks.insert(store)     // container su un disco senza partizioni
+                } else { return nil }
+            }
+            return APFSPhysicalLink(containerID: group.containerID, physicalStoreIDs: group.physicalStoreIDs,
+                                    wholeDiskIDs: disks, volumeRoles: group.volumeRoles)
+        }
+    }
+
+    /// Uno snapshot montato (disk4s1s1, come il volume di avvio) appartiene al volume disk4s1.
+    static func baseVolume(of id: String) -> String {
+        guard let range = id.range(of: #"^disk[0-9]+s[0-9]+(?=s[0-9]+$)"#, options: .regularExpression) else { return id }
+        return String(id[range])
     }
 
     /// Correlazione stretta: il physical store deve esistere nell'inventario

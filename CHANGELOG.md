@@ -5,14 +5,21 @@ Version numbers follow `MAJOR.MINOR.PATCH`. No version has been published as a d
 ## 1.1.1 – unreleased
 
 ### Safety
-- Ejection is disabled in every build until the requirements in [SAFETY.md](docs/SAFETY.md) are met.
+- Ejection is back, in every build, with new checks described in [SAFETY.md](docs/SAFETY.md). It has not been tried on real disks yet.
+- The whole physical disk is checked right before ejecting, unmounted volumes included. One Time Machine volume protects the entire disk.
+- A disk that changed since you chose it, or that shares its identifier with a clone, is not ejected.
+- Ejection is never forced, and every refusal has an explanation.
 - Time Machine status can be protected, not protected or unknown. Unknown blocks ejection like protected.
+- An HFS+ disk without a backup folder is no longer reported as unknown.
+- An unmounted network Time Machine destination is recognized by its share name.
 - An unrecognized APFS role affects only its own volume.
 - Time Machine volumes are also recognized by their APFS role, not only through `tmutil`.
-- `tmutil` and `diskutil` are stopped if they take longer than 4 seconds.
+- `tmutil` and `diskutil` are stopped if they take too long. In that case nothing is ejected.
 
 ### Added
-- Read-only default build, separate from the release build: its own folder, identifier and settings.
+- Default build separate from the release build: its own folder, identifier and settings.
+- A confirmation that lists the other volumes on the same disk, and the disks in Eject All.
+- Progress and result of an ejection in the menu bar.
 - DiscoBar's own CPU, memory and uptime at the bottom of the menu.
 - Read-only scripts to inspect disks, partitions and APFS containers.
 - Privacy manifest, plus a signing and notarization script that has not been tested yet.
@@ -25,6 +32,7 @@ Version numbers follow `MAJOR.MINOR.PATCH`. No version has been published as a d
 ### Fixed
 - A long disk name ends with "…" and no longer hides the Time Machine and read-only labels.
 - Free space is aligned to the right.
+- Two cloned disks have separate rows: a click no longer acts on the other one.
 - The default build shows notifications and launch at login as unavailable.
 - Menu bar tooltips follow the system language.
 
@@ -40,7 +48,7 @@ Private build, first numbered version.
 
 - Volumes grouped by type, with free space and percentage.
 - Choice of the disk shown in the menu bar.
-- Disk ejection, one at a time or all together. Disabled since 1.1.1.
+- Disk ejection, one at a time or all together.
 - Low-space warnings with a threshold.
 - Time Machine label.
 - Units, notifications and launch at login in the settings.

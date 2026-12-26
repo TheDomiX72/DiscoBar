@@ -103,8 +103,7 @@ final class VolumeRowView: NSView {
         infoLabel.attributedStringValue = info
         layoutLabels()
 
-        ejectButton.isHidden = AppMode.isLab || !UnmountAuthorizationPolicy.runtimeCertified
-            || !v.isEjectable || v.timeMachineProtection.blocksEjection || v.isStartup || v.kind == .local
+        ejectButton.isHidden = !v.offersEjection
         ejectButton.contentTintColor = hovered ? .selectedMenuItemTextColor : .secondaryLabelColor
     }
 
@@ -114,9 +113,8 @@ final class VolumeRowView: NSView {
         func width(_ label: NSTextField) -> CGFloat {
             label.stringValue.isEmpty ? 0 : ceil(label.cell?.cellSize.width ?? 0)
         }
-        // Dove l'espulsione è disabilitata nessuna riga ha il pulsante ⏏: il suo spazio serve al testo.
-        let ejectPossible = !AppMode.isLab && UnmountAuthorizationPolicy.runtimeCertified
-        let left: CGFloat = 46, right: CGFloat = ejectPossible ? 326 : 346
+        // La colonna di ⏏ resta libera anche dove il pulsante non c'è: gli spazi liberi sono allineati.
+        let left: CGFloat = 46, right: CGFloat = 326
         let infoWidth = width(infoLabel), tagWidth = width(tagLabel)
         let nameWidth = max(0, min(width(nameLabel), right - infoWidth - tagWidth - left))
 

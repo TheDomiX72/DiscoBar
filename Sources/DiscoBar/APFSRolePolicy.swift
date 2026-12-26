@@ -1,7 +1,7 @@
 import Foundation
 
-/// Lettura in sola memoria dell'output di "diskutil apfs list".
-/// Sono necessari i ruoli APFS effettivi, non il nome del volume.
+/// Ruoli dei volumi APFS riportati da diskutil (elenco completo in "man diskutil", APFS VOLUME ROLES).
+/// Sono necessari i ruoli effettivi, non il nome del volume.
 enum APFSVolumeRole: Equatable {
     case backup
     case sidecar
@@ -10,6 +10,7 @@ enum APFSVolumeRole: Equatable {
     case recovery
     case preboot
     case vm
+    case otherSystem        // ruoli documentati che non riguardano Time Machine
     case noSpecificRole
     case unknown
 
@@ -22,9 +23,19 @@ enum APFSVolumeRole: Equatable {
         case "Recovery": self = .recovery
         case "Preboot": self = .preboot
         case "VM": self = .vm
+        case "Update", "xART", "Hardware", "Installer", "Enterprise": self = .otherSystem
         case "No specific role": self = .noSpecificRole
         default: self = .unknown
         }
+    }
+
+    /// Campo "Roles" di diskutil apfs list -plist: un elenco, vuoto se il volume non ha ruoli.
+    init(plistValue: Any?) {
+        guard let labels = plistValue as? [String] else { self = .unknown; return }
+        let roles = labels.map(APFSVolumeRole.init(label:))
+        if let backup = roles.first(where: \.isTimeMachineRelated) { self = backup }
+        else if roles.contains(.unknown) { self = .unknown }
+        else { self = roles.first ?? .noSpecificRole }
     }
 
     var isTimeMachineRelated: Bool {
@@ -42,9 +53,16 @@ enum TimeMachineProtection: Equatable {
     var blocksEjection: Bool { self != .notProtected }
 }
 
+/// Destinazioni configurate in Time Machine su questo Mac.
+struct TimeMachineDestinations: Equatable {
+    var mounts: Set<String> = []
+    /// URL delle destinazioni di rete, montate o no.
+    var networkURLs: [String] = []
+}
+
 enum APFSRolePolicy {
     /// File system che Time Machine non usa come destinazione locale.
-    /// HFS+ manca di proposito: può contenere un backup e non ha ruoli da leggere.
+    /// HFS+ manca di proposito: può contenere un backup e va controllato a parte.
     private static let fileSystemsWithoutBackups: Set<String> = [
         "exfat", "msdos", "ntfs", "cd9660", "udf", "cddafs"
     ]
@@ -59,13 +77,17 @@ enum APFSRolePolicy {
     /// Stato Time Machine di un volume montato.
     /// - destinations: punti di mount da tmutil; nil se la lettura è fallita.
     /// - roles: ruoli da diskutil; nil se il report è illeggibile. Conta solo per i volumi APFS.
+    /// - hasBackupFolder: per HFS+, presenza di "Backups.backupdb"; nil se non verificabile.
+    /// - networkSource: per la rete, il server e la condivisione montati ("//utente@server/condivisione").
     static func protection(mountPath: String, bsdName: String?, fileSystem: String?, isNetwork: Bool,
-                           destinations: Set<String>?,
-                           roles: [String: APFSVolumeRole]?) -> TimeMachineProtection {
-        if isTimeMachine(mountListed: destinations?.contains(mountPath) ?? false,
-                         bsdName: bsdName, roles: roles ?? [:]) { return .protected }
-        guard destinations != nil else { return .unknown }
-        if isNetwork { return .notProtected }
+                           destinations: TimeMachineDestinations?,
+                           roles: [String: APFSVolumeRole]?,
+                           hasBackupFolder: Bool? = nil,
+                           networkSource: String? = nil) -> TimeMachineProtection {
+        if isTimeMachine(mountListed: destinations?.mounts.contains(mountPath) ?? false,
+                         bsdName: bsdName, roles: roles ?? [:]) || hasBackupFolder == true { return .protected }
+        guard let destinations else { return .unknown }
+        if isNetwork { return networkProtection(source: networkSource, destinations: destinations.networkURLs) }
 
         guard let fileSystem = fileSystem?.lowercased() else { return .unknown }
         if fileSystem == "apfs" {
@@ -73,58 +95,58 @@ enum APFSRolePolicy {
                   role != .unknown else { return .unknown }
             return .notProtected
         }
+        // Un backup HFS+ è sempre in "Backups.backupdb": se la cartella non c'è, è un disco normale.
+        if fileSystem == "hfs" { return hasBackupFolder == false ? .notProtected : .unknown }
         return fileSystemsWithoutBackups.contains(fileSystem) ? .notProtected : .unknown
+    }
+
+    /// Time Machine può montare la condivisione per conto suo, in un altro punto: conta quale condivisione è.
+    /// Lo stesso server può comparire con nomi diversi (IP, .local, Bonjour), quindi il server non viene
+    /// confrontato: basta lo stesso nome di condivisione per proteggerla.
+    static func networkProtection(source: String?, destinations: [String]) -> TimeMachineProtection {
+        guard !destinations.isEmpty else { return .notProtected }
+        guard let share = source.flatMap(shareName) else { return .unknown }
+        let shares = destinations.map(shareName)
+        if shares.contains(share) { return .protected }
+        return shares.contains(nil) ? .unknown : .notProtected
+    }
+
+    /// "smb://utente@server/Archivio%20Foto" e "//utente@server/Archivio%20Foto" -> "archivio foto"
+    private static func shareName(_ location: String) -> String? {
+        guard let start = location.range(of: "//") else { return nil }
+        let parts = location[start.upperBound...].split(separator: "/", omittingEmptySubsequences: true)
+        guard parts.count >= 2 else { return nil }
+        let name = String(parts[1])
+        return (name.removingPercentEncoding ?? name).lowercased()
     }
 
     /// Uno snapshot montato (disk4s1s1, come il volume di avvio) ha il ruolo del suo volume (disk4s1).
     private static func role(of bsdName: String, in roles: [String: APFSVolumeRole]) -> APFSVolumeRole? {
-        if let role = roles[bsdName] { return role }
-        guard let volume = bsdName.range(of: #"^disk[0-9]+s[0-9]+(?=s[0-9]+$)"#, options: .regularExpression)
-        else { return nil }
-        return roles[String(bsdName[volume])]
+        roles[bsdName] ?? roles[APFSContainerTopologyPolicy.baseVolume(of: bsdName)]
     }
 
-    /// Punti di mount delle destinazioni da "tmutil destinationinfo -X".
+    /// Destinazioni da "tmutil destinationinfo -X".
     /// nil = formato inatteso. Senza destinazioni configurate tmutil restituisce un dizionario vuoto.
-    static func timeMachineMounts(fromPlist data: Data) -> Set<String>? {
+    static func timeMachineDestinations(fromPlist data: Data) -> TimeMachineDestinations? {
         guard let plist = try? PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
         else { return nil }
-        guard let raw = plist["Destinations"] else { return plist.isEmpty ? [] : nil }
+        guard let raw = plist["Destinations"] else { return plist.isEmpty ? TimeMachineDestinations() : nil }
         guard let destinations = raw as? [[String: Any]] else { return nil }
-        var mounts: Set<String> = []
+        var result = TimeMachineDestinations()
         for destination in destinations {
+            if let value = destination["URL"] {
+                guard let url = value as? String else { return nil }
+                result.networkURLs.append(url)
+            } else {
+                // Di rete, o di tipo sconosciuto e non montata: senza indirizzo nessuna condivisione è esclusa.
+                let kind = destination["Kind"] as? String
+                if kind == "Network" || (kind != "Local" && destination["MountPoint"] == nil) { result.networkURLs.append("") }
+            }
             // Una destinazione configurata ma non montata non ha MountPoint.
             guard let value = destination["MountPoint"] else { continue }
             guard let mount = value as? String, !mount.isEmpty else { return nil }
-            mounts.insert(mount)
+            result.mounts.insert(mount)
         }
-        return mounts
-    }
-
-    /// Restituisce nil per report vuoti, con ID illeggibili o duplicati, o senza alcun ruolo leggibile.
-    /// Se è illeggibile solo il ruolo di un volume, quel volume è .unknown e gli altri restano validi.
-    /// Un errore di lettura non deve attribuire ruoli a dispositivi diversi.
-    static func parse(_ report: String) -> [String: APFSVolumeRole]? {
-        let pattern = #"^[\s|]*APFS Volume Disk \(Role\):\s+(disk[0-9]+(?:s[0-9]+)+)(?:\s+(?:\(([^()]*)\)|(.*)))?\s*$"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
-        var result: [String: APFSVolumeRole] = [:]
-        var hasReadableRole = false
-        for line in report.split(separator: "\n", omittingEmptySubsequences: false) {
-            guard line.contains("APFS Volume Disk (Role):") else { continue }
-            let text = String(line)
-            let range = NSRange(text.startIndex..<text.endIndex, in: text)
-            guard let m = regex.firstMatch(in: text, range: range),
-                  m.range == range,
-                  let idRange = Range(m.range(at: 1), in: text) else { return nil }
-            let id = String(text[idRange])
-            guard result[id] == nil else { return nil }
-            if let roleRange = Range(m.range(at: 2), in: text) {
-                result[id] = APFSVolumeRole(label: String(text[roleRange]))
-                hasReadableRole = true
-            } else {
-                result[id] = .unknown
-            }
-        }
-        return hasReadableRole ? result : nil
+        return result
     }
 }

@@ -1,19 +1,14 @@
-/// Ultima barriera prima di qualunque smontaggio.
-/// La certificazione runtime è volutamente false finché l'inventario fisico,
-/// compresi i volumi non montati, non sarà verificato.
+/// Ultima barriera prima di creare un permesso di espulsione.
+/// Ogni valore arriva da una lettura appena fatta (EjectionPolicy): qui nessun valore è fisso.
 enum UnmountAuthorizationPolicy {
-    static let runtimeCertified = false
-
     static func permitsUnmount(
-        isLab: Bool,
         isEjectable: Bool,
         isProtected: Bool,
         wholeDisk: Bool,
         identityVerified: Bool,
-        fullPhysicalInventoryVerified: Bool,
-        certified: Bool = runtimeCertified
+        fullPhysicalInventoryVerified: Bool
     ) -> Bool {
-        guard certified, !isLab, isEjectable, !isProtected, identityVerified else { return false }
+        guard isEjectable, !isProtected, identityVerified else { return false }
         return !wholeDisk || fullPhysicalInventoryVerified
     }
 }

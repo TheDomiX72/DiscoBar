@@ -10,14 +10,11 @@ Issues and pull requests are welcome in **English or Italian**.
 
 ## The safety rule
 
-Ejection is disabled on purpose. These three values stay `false`, and **an ordinary pull request must not change them**:
+Ejection can disconnect a disk while something is being written, so its code has stricter rules, explained in [SAFETY.md](docs/SAFETY.md):
 
-- `runtimeCertified`
-- `identityVerified`
-- `fullPhysicalInventoryVerified`
-
-[SAFETY.md](docs/SAFETY.md) lists what is needed before they can change. Work on those requirements is the most useful contribution, and it can be done without enabling anything.
-
+- Only `Ejector+System.swift` unmounts, and never by force.
+- Permission is an `EjectionPlan` that `EjectionPolicy` creates from fresh readings. Never replace a check with a fixed value.
+- A change to ejection goes in its own pull request, with tests for the failure cases.
 - When information is missing or unreadable, the code must refuse, not guess.
 - Never test ejection on a disk that matters. Use disposable media only.
 - Scripts must not use `sudo`, unmount, eject or repair disks.

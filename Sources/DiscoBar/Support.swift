@@ -5,8 +5,9 @@ private let isItalian = (Locale.preferredLanguages.first ?? "en").hasPrefix("it"
 func tr(_ it: String, _ en: String) -> String { isItalian ? it : en }
 
 // MARK: - Build predefinita / release
-// `isLab` è vero nella build predefinita, in sola lettura. È deciso in compilazione:
-// un Info.plist alterato da solo non può abilitare le azioni rischiose.
+// `isLab` è vero nella build predefinita, che non ha una firma Developer ID: notifiche e
+// apertura al login non sono disponibili. È deciso in compilazione, non da Info.plist.
+// L'espulsione non dipende dalla build: la decide EjectionPolicy.
 enum AppMode {
     static let isLab: Bool = {
         #if DISCOBAR_PRODUCTION

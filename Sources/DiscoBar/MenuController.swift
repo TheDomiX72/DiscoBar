@@ -16,7 +16,9 @@ final class MenuController: NSObject, NSMenuDelegate {
     private var iconCache: [String: NSImage] = [:]
     private var rowViews: [String: VolumeRowView] = [:]   // righe dei volumi nel menu corrente
     private var shownLayout: [String] = []                // struttura del menu mostrato (id|tipo)
-    private let readOnlyTitle = "DiscoBar · " + tr("sola lettura", "read-only")
+    private let ejector = Ejector.system()
+    private var isEjecting = false                        // una sola operazione alla volta, conferme comprese
+    private var statusMessage: String?                    // avanzamento o esito, al posto dello spazio libero
 
     deinit {
         resourceMonitor.stop()
@@ -32,7 +34,6 @@ final class MenuController: NSObject, NSMenuDelegate {
         statusItem.menu = menu
         statusItem.button?.image = NSImage(systemSymbolName: "internaldrive", accessibilityDescription: "DiscoBar")
         statusItem.button?.imagePosition = .imageLeading
-        if AppMode.isLab { statusItem.button?.toolTip = readOnlyTitle }
 
         // Aggiornamento a eventi: nessun polling per mount/unmount/rinomina/risveglio.
         let nc = NSWorkspace.shared.notificationCenter
@@ -120,17 +121,17 @@ final class MenuController: NSObject, NSMenuDelegate {
     private func updateTitle() {
         guard let button = statusItem.button else { return }
         guard let v = titleVolume else {
-            button.attributedTitle = NSAttributedString(string: "")
-            button.toolTip = AppMode.isLab ? "DiscoBar · " + tr("nessun volume", "no volumes") : nil
+            button.attributedTitle = NSAttributedString(string: statusMessage.map { " " + $0 } ?? "")
+            button.toolTip = nil
             return
         }
         var attrs: [NSAttributedString.Key: Any] = [
             .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
         ]
-        if v.isLow { attrs[.foregroundColor] = NSColor.systemRed }
+        if v.isLow && statusMessage == nil { attrs[.foregroundColor] = NSColor.systemRed }
         button.attributedTitle = NSAttributedString(
-            string: " " + Fmt.bytes(v.free), attributes: attrs)
-        button.toolTip = (AppMode.isLab ? readOnlyTitle + "\n" : "") + tooltip(v)
+            string: " " + (statusMessage ?? Fmt.bytes(v.free)), attributes: attrs)
+        button.toolTip = tooltip(v)
     }
 
     private func tooltip(_ v: VolumeInfo) -> String {
@@ -141,7 +142,7 @@ final class MenuController: NSObject, NSMenuDelegate {
     private func rowToolTip(_ v: VolumeInfo) -> String {
         var t = tooltip(v)
         switch v.timeMachineProtection {
-        case .protected: t += "\n" + tr("Destinazione Time Machine", "Time Machine destination")
+        case .protected: t += "\n" + tr("Usato da Time Machine: DiscoBar non lo espelle", "Used by Time Machine: DiscoBar does not eject it")
         case .unknown: t += "\n" + tr("Protezione Time Machine non verificata", "Time Machine protection not verified")
         case .notProtected: break
         }
@@ -164,10 +165,6 @@ final class MenuController: NSObject, NSMenuDelegate {
     private func rebuildMenu() {
         menu.removeAllItems()
         rowViews.removeAll()
-        if AppMode.isLab {
-            menu.addItem(header(readOnlyTitle))
-            menu.addItem(.separator())
-        }
         shownLayout = layout(volumes)
 
         let groups: [(VolumeInfo.Kind, String)] = [
@@ -188,12 +185,9 @@ final class MenuController: NSObject, NSMenuDelegate {
         menu.addItem(.separator())
 
         let ejectAllItem = makeItem(tr("Espelli tutti i dischi esterni", "Eject All External Disks"), #selector(ejectAll))
-        ejectAllItem.isEnabled = !AppMode.isLab && UnmountAuthorizationPolicy.runtimeCertified
-            && volumes.contains(where: isEjectAllTarget)
-        ejectAllItem.toolTip = tr(
-            "Espulsione multipla sospesa finché l'inventario fisico non sarà certificato",
-            "Bulk eject disabled until physical disk inventory is certified"
-        )
+        ejectAllItem.isEnabled = !isEjecting && volumes.contains(where: isEjectAllTarget)
+        ejectAllItem.toolTip = tr("Mostra prima l'elenco e chiede conferma. I dischi Time Machine sono esclusi.",
+                                  "Shows the list and asks for confirmation first. Time Machine disks are excluded.")
         menu.addItem(ejectAllItem)
 
         // Alternativa alla selezione con l'icona di riga: elenco con spunta
@@ -313,7 +307,6 @@ final class MenuController: NSObject, NSMenuDelegate {
         row.onOpen = { [weak self] in self?.openVolume(id) }
         row.onEject = { [weak self] onlyThis in self?.ejectFromRow(id, onlyThisVolume: onlyThis) }
         row.configure(v, icon: icon(for: v), selected: v.id == titleVolume?.id, toolTip: rowToolTip(v))
-        if AppMode.isLab || !UnmountAuthorizationPolicy.runtimeCertified { row.onEject = nil }
         rowViews[id] = row
 
         let item = NSMenuItem()
@@ -349,126 +342,158 @@ final class MenuController: NSObject, NSMenuDelegate {
         NSWorkspace.shared.open(v.url)
     }
 
+    // MARK: - Espulsione
+    // Ogni operazione passa da Ejector: verifica, eventuale conferma, nuova verifica, azione.
+    // Qui restano solo le domande e i messaggi. Un errore non viene mai ritentato.
     private func ejectFromRow(_ id: String, onlyThisVolume: Bool) {
-        guard !AppMode.isLab,
-              let v = volumes.first(where: { $0.id == id }), v.isEjectable else {
+        guard !isEjecting, let v = volumes.first(where: { $0.id == id }), v.offersEjection else {
             NSSound.beep()
             return
         }
         menu.cancelTracking()
-        // Disco intero (tutte le partizioni) salvo ⌥ o volume di rete, che non ha un "disco" da espellere.
-        let whole = !onlyThisVolume && v.kind != .network
-        unmount(v, wholeDisk: whole) { [weak self] error in
+        isEjecting = true
+        ejector.plan(v.identity, onlyThisVolume: onlyThisVolume) { [weak self] result in
             guard let self else { return }
-            if let error {
-                self.showError(title: tr("Impossibile espellere \(v.name)", "Could not eject \(v.name)"),
-                               details: error.localizedDescription)
-            } else {
-                self.alerts.notify(title: tr("\(v.name) espulso", "\(v.name) ejected"), body: self.successBody(v, whole))
+            switch result {
+            case .failure(let refusal):
+                self.finishEjecting()
+                self.showError(title: self.notEjectedTitle(v.name), details: refusal.explanation)
+            case .success(let plan):
+                if plan.needsConfirmation, !self.confirmEjection(
+                    title: tr("Espellere tutto il disco?", "Eject the whole disk?"), details: plan.confirmationDetails) {
+                    self.finishEjecting()
+                    return
+                }
+                self.perform(plan) { failure in
+                    self.finishEjecting(message: failure == nil ? self.successTitle(plan) : nil)
+                    if let failure {
+                        self.showError(title: self.notEjectedTitle(plan.name), details: failure)
+                    } else {
+                        self.alerts.notify(title: self.successTitle(plan), body: self.successBody(v, plan))
+                    }
+                }
             }
-            self.refresh()
         }
     }
 
-    private func successBody(_ v: VolumeInfo, _ whole: Bool) -> String {
+    /// Esegue un piano già verificato. `failure` è la spiegazione per l'utente, nil se è andato tutto bene.
+    private func perform(_ plan: EjectionPlan, completion: @escaping (_ failure: String?) -> Void) {
+        showStatus(tr("Espulsione di", "Ejecting") + " \(plan.name.prefix(24))…")
+        ejector.perform(plan) { [weak self] outcome in
+            guard let self else { return }
+            switch outcome {
+            case .done: completion(nil)
+            case .refused(let refusal): completion(refusal.explanation)
+            case .failed(let error): completion(self.describe(error))
+            case .incomplete(let names):
+                completion(tr("Non scollegare il disco: questi volumi sono ancora montati: ",
+                              "Do not disconnect the disk: these volumes are still mounted: ") + names.joined(separator: ", "))
+            }
+        }
+    }
+
+    /// Errore di macOS e, se lo comunica, l'app che sta usando il disco.
+    private func describe(_ error: Error) -> String {
+        var lines = [error.localizedDescription]
+        if let pid = (error as NSError).userInfo[NSFileManagerUnmountDissentingProcessIdentifierErrorKey] as? NSNumber,
+           let app = NSRunningApplication(processIdentifier: pid.int32Value)?.localizedName {
+            lines.append(tr("Lo sta usando: ", "In use by: ") + app)
+        }
+        lines.append(tr("Non scollegare il disco. DiscoBar non forza mai l'espulsione.",
+                        "Do not disconnect the disk. DiscoBar never forces an ejection."))
+        return lines.joined(separator: "\n")
+    }
+
+    private func finishEjecting(message: String? = nil) {
+        isEjecting = false
+        showStatus(message)
+        if message != nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
+                guard let self, self.statusMessage == message else { return }
+                self.showStatus(nil)
+            }
+        }
+        refresh()
+    }
+
+    private func showStatus(_ message: String?) {
+        statusMessage = message
+        updateTitle()
+    }
+
+    private func notEjectedTitle(_ name: String) -> String {
+        tr("\(name) non è stato espulso", "\(name) was not ejected")
+    }
+
+    private func successTitle(_ plan: EjectionPlan) -> String {
+        plan.wholeDisk ? tr("\(plan.name) espulso", "\(plan.name) ejected")
+                       : tr("\(plan.name) smontato", "\(plan.name) unmounted")
+    }
+
+    private func successBody(_ v: VolumeInfo, _ plan: EjectionPlan) -> String {
         switch v.kind {
         case .network: return tr("Volume di rete scollegato.", "Network volume disconnected.")
         case .diskImage: return tr("Immagine disco smontata.", "Disk image unmounted.")
-        default: return whole ? tr("Ora puoi scollegare il disco in sicurezza.", "It is now safe to disconnect the disk.")
-                              : tr("Volume smontato.", "Volume unmounted.")
+        default: return plan.wholeDisk ? tr("Ora puoi scollegare il disco in sicurezza.", "It is now safe to disconnect the disk.")
+                                       : tr("Il disco è ancora collegato.", "The disk is still connected.")
         }
     }
 
+    private func isBulkKind(_ v: VolumeInfo) -> Bool {
+        v.kind == .external || v.kind == .diskImage || v.kind == .optical
+    }
+
+    /// I volumi con stato "sconosciuto" sono candidati: la verifica li esclude e ne spiega il motivo.
     private func isEjectAllTarget(_ v: VolumeInfo) -> Bool {
-        EjectionSafetyPolicy.eligibleForBulkEject(
-            isEjectable: v.isEjectable,
-            isTimeMachine: v.timeMachineProtection.blocksEjection,
-            isSupportedKind: v.kind == .external || v.kind == .diskImage || v.kind == .optical
-        )
+        EjectionSafetyPolicy.eligibleForBulkEject(isEjectable: v.isEjectable, isTimeMachine: v.isTimeMachine,
+                                                  isSupportedKind: isBulkKind(v))
     }
 
     @objc private func ejectAll() {
-        guard !AppMode.isLab, UnmountAuthorizationPolicy.runtimeCertified else { return }
-        let targets = volumes.filter(isEjectAllTarget)
-        guard !targets.isEmpty else { return }
+        // Prima le immagini disco: il file può trovarsi su uno dei dischi da espellere.
+        let targets = volumes.filter(isEjectAllTarget).sorted { $0.kind == .diskImage && $1.kind != .diskImage }
+        guard !isEjecting, !targets.isEmpty else { return }
+        let backups = volumes.filter { $0.isTimeMachine && isBulkKind($0) }.map { "• \($0.name): Time Machine" }
 
-        let prompt = NSAlert()
-        prompt.messageText = tr("Espellere tutti i dischi esterni?", "Eject all external disks?")
-        var message = tr("Verranno smontati i volumi esterni e le immagini disco. Salva i documenti aperti prima di continuare.",
-                         "External volumes and disk images will be unmounted. Save open documents before continuing.")
-        if volumes.contains(where: { $0.isTimeMachine && $0.isEjectable }) {
-            message += "\n" + tr("Le destinazioni Time Machine sono escluse dall'espulsione multipla.",
-                                    "Time Machine destinations are excluded from bulk ejection.")
-        }
-        if volumes.contains(where: { $0.timeMachineProtection == .unknown && $0.isEjectable }) {
-            message += "\n" + tr("I volumi con protezione Time Machine non verificata sono esclusi.",
-                                 "Volumes with unverified Time Machine protection are excluded.")
-        }
-        prompt.informativeText = message
-        prompt.addButton(withTitle: tr("Espelli", "Eject"))
-        prompt.addButton(withTitle: tr("Annulla", "Cancel"))
-        guard prompt.runModal() == .alertFirstButtonReturn else { return }
-
-        // Sequential: ejecting a whole disk can unmount several listed partitions.
-        ejectSequentially(targets, index: 0, failures: [])
-    }
-
-    private func ejectSequentially(_ targets: [VolumeInfo], index: Int, failures: [String]) {
-        guard index < targets.count else {
-            if failures.isEmpty {
-                alerts.notify(title: tr("Dischi esterni espulsi", "External disks ejected"),
-                              body: tr("Operazione terminata.", "Operation finished."))
-            } else {
-                showError(title: tr("Espulsione incompleta", "Eject incomplete"),
-                          details: failures.joined(separator: "\n"))
+        isEjecting = true
+        ejector.plans(targets.map { ($0.name, $0.identity) }) { [weak self] plans, skipped in
+            guard let self else { return }
+            let excluded = backups + skipped.map { "• \($0.name): \($0.refusal.explanation)" }
+            guard !plans.isEmpty else {
+                self.finishEjecting()
+                self.showError(title: tr("Nessun disco da espellere", "No disks to eject"),
+                               details: excluded.joined(separator: "\n"))
+                return
             }
-            refresh()
-            return
-        }
-        let v = targets[index]
-        // Another selected partition may already have been detached by a prior whole-disk eject.
-        let mounted = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: nil,
-                                                              options: []) ?? []
-        guard mounted.contains(where: { $0.standardizedFileURL == v.url.standardizedFileURL }) else {
-            ejectSequentially(targets, index: index + 1, failures: failures)
-            return
-        }
-        unmount(v, wholeDisk: true) { [weak self] error in
-            var nextFailures = failures
-            if let error { nextFailures.append("\(v.name): \(error.localizedDescription)") }
-            self?.ejectSequentially(targets, index: index + 1, failures: nextFailures)
+            var details = tr("Verranno espulsi, uno alla volta:", "These will be ejected, one at a time:")
+                + "\n" + plans.map { "• " + $0.diskSummary }.joined(separator: "\n")
+            if !excluded.isEmpty {
+                details += "\n\n" + tr("Restano collegati:", "These stay connected:") + "\n" + excluded.joined(separator: "\n")
+            }
+            guard self.confirmEjection(title: tr("Espellere tutti i dischi esterni?", "Eject all external disks?"),
+                                       details: details) else {
+                self.finishEjecting()
+                return
+            }
+            self.ejectSequentially(plans[...], total: plans.count, failures: [])
         }
     }
 
-    /// Smonta (ed eventualmente espelle l'intero disco). Il completamento arriva sempre sul main thread.
-    private func unmount(_ v: VolumeInfo, wholeDisk: Bool, completion: @escaping (Error?) -> Void) {
-        guard !AppMode.isLab else {
-            completion(NSError(domain: "DiscoBar.ReadOnly", code: 1,
-                               userInfo: [NSLocalizedDescriptionKey: tr("Espulsione disabilitata in questa versione", "Ejection disabled in this build")]))
+    private func ejectSequentially(_ plans: ArraySlice<EjectionPlan>, total: Int, failures: [String]) {
+        guard let plan = plans.first else {
+            let title = tr("Dischi espulsi: \(total)", "Disks ejected: \(total)")
+            finishEjecting(message: failures.isEmpty ? title : nil)
+            if failures.isEmpty {
+                alerts.notify(title: title, body: tr("Operazione terminata.", "Operation finished."))
+            } else {
+                showError(title: tr("Alcuni dischi non sono stati espulsi", "Some disks were not ejected"),
+                          details: failures.joined(separator: "\n\n"))
+            }
             return
         }
-        // Fail closed in *every* build, including accidental DISCOBAR_PRODUCTION:
-        // no verified device identity/comprehensive inventory is supplied yet.
-        guard UnmountAuthorizationPolicy.permitsUnmount(
-            isLab: AppMode.isLab,
-            isEjectable: v.isEjectable,
-            isProtected: v.timeMachineProtection.blocksEjection || v.isStartup || v.kind == .local,
-            wholeDisk: wholeDisk,
-            identityVerified: false,
-            fullPhysicalInventoryVerified: false
-        ) else {
-            completion(NSError(domain: "DiscoBar.Safety", code: 2,
-                               userInfo: [NSLocalizedDescriptionKey: tr(
-                                "Espulsione sospesa: identità e inventario dei dischi non ancora verificati.",
-                                "Ejection disabled: disk identity and inventory are not yet verified."
-                               )]))
-            return
-        }
-        let options: FileManager.UnmountOptions = wholeDisk ? [.allPartitionsAndEjectDisk] : []
-        FileManager.default.unmountVolume(at: v.url, options: options) { error in
-            // Report the actual Foundation error. Existence of the mount directory is not
-            // reliable evidence that an unmount succeeded or failed.
-            DispatchQueue.main.async { completion(error) }
+        perform(plan) { [weak self] failure in
+            self?.ejectSequentially(plans.dropFirst(), total: total,
+                                    failures: failures + (failure.map { ["\(plan.name): \($0)"] } ?? []))
         }
     }
 
@@ -512,7 +537,19 @@ final class MenuController: NSObject, NSMenuDelegate {
         panel.messageText = title
         panel.informativeText = details
         panel.addButton(withTitle: "OK")
+        // Senza Dock l'app non è in primo piano: la finestra resterebbe dietro le altre.
+        NSApp.activate(ignoringOtherApps: true)
         panel.runModal()
+    }
+
+    private func confirmEjection(title: String, details: String) -> Bool {
+        let prompt = NSAlert()
+        prompt.messageText = title
+        prompt.informativeText = details
+        prompt.addButton(withTitle: tr("Espelli", "Eject"))
+        prompt.addButton(withTitle: tr("Annulla", "Cancel"))
+        NSApp.activate(ignoringOtherApps: true)
+        return prompt.runModal() == .alertFirstButtonReturn
     }
     @objc private func showAbout() { AboutWindow.show() }
     @objc private func quitApp() { NSApp.terminate(nil) }
