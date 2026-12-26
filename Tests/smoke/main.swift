@@ -1,5 +1,12 @@
 import Foundation
 
+// Usato da test_static.sh dentro un'app finta con il vero Info.plist: in che lingua risponde macOS a un disco in uso?
+if CommandLine.arguments.contains("--language") {
+    AppLanguage.applyToSystemMessages()
+    print(tr("it", "en"), NSError(domain: NSCocoaErrorDomain, code: NSFileManagerUnmountBusyError).localizedDescription, separator: ": ")
+    exit(0)
+}
+
 func check(_ ok: @autoclosure () -> Bool, _ name: String) {
     guard ok() else { fatalError("FAILED: \(name)") }
     print("PASS: \(name)")

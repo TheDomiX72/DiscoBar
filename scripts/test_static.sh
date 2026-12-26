@@ -89,5 +89,24 @@ trap 'rm -rf "$TMPDIR"' EXIT
 "$TMPDIR/policy-tests"
 if [[ "$(uname -s)" == Darwin ]]; then
   plutil -lint Resources/Info.plist Resources/PrivacyInfo.xcprivacy
+  # macOS messages must use the same language as DiscoBar: Italian on an Italian Mac, English on any other.
+  grep -Fxq 'AppLanguage.applyToSystemMessages()' Sources/DiscoBar/main.swift
+  mkdir -p "$TMPDIR/Language.app/Contents/MacOS"
+  cp Resources/Info.plist "$TMPDIR/Language.app/Contents/Info.plist"
+  cp "$TMPDIR/policy-tests" "$TMPDIR/Language.app/Contents/MacOS/DiscoBar"
+  check_language() {
+    local answer
+    answer="$("$TMPDIR/Language.app/Contents/MacOS/DiscoBar" --language -AppleLanguages "$1")"
+    if [[ "$answer" != "$2" ]]; then
+      printf 'Wrong language with %s: %s\n' "$1" "$answer" >&2
+      exit 1
+    fi
+    echo "PASS: macOS messages with $1"
+  }
+  check_language '(it-IT)' 'it: Impossibile espellere il disco.'
+  check_language '(it-CH, en)' 'it: Impossibile espellere il disco.'
+  check_language '(en-GB, it)' 'en: The disk could not be ejected.'
+  check_language '(fr-FR)' 'en: The disk could not be ejected.'
+  check_language '(fr-FR, it-IT)' 'en: The disk could not be ejected.'
 fi
 echo 'STATIC TESTS PASS (not a macOS AppKit build/test).'

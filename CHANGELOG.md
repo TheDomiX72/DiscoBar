@@ -35,6 +35,7 @@ Version numbers follow `MAJOR.MINOR.PATCH`. No version has been published as a d
 - Two cloned disks have separate rows: a click no longer acts on the other one.
 - The default build shows notifications and launch at login as unavailable.
 - Menu bar tooltips follow the system language.
+- Messages from macOS, such as the one for a disk in use, are in the same language as DiscoBar.
 
 ## 1.1.0 – October 2026
 

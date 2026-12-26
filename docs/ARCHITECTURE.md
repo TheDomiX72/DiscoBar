@@ -48,7 +48,7 @@ The separate identifiers keep the settings of the two builds apart. The default 
 
 | What | How |
 |---|---|
-| `Tests/smoke` | 317 checks on the policies and on the whole ejection path, with an invented Mac, run by `scripts/test_static.sh` |
+| `Tests/smoke` | 322 checks on the policies, on the whole ejection path with an invented Mac and on the language of macOS messages, run by `scripts/test_static.sh` |
 | `scripts/test_static.sh` | Also checks script syntax and searches the source for the safety barriers |
 | `Tests/DiscoBarTests` | 15 XCTest tests, never run so far: they need the full Xcode |
 
