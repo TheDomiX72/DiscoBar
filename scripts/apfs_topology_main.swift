@@ -57,7 +57,7 @@ guard let links = APFSContainerTopologyPolicy.resolve(groups, inventory: invento
     exit(5)
 }
 
-print("=== DISCOBAR LAB | CORRELAZIONE APFS | SOLA LETTURA ===")
+print("=== DISCOBAR | CORRELAZIONE APFS | SOLA LETTURA ===")
 for link in links {
     print("\n\(link.containerID) — physical store: \(link.physicalStoreIDs.sorted().joined(separator: ", "))")
     print("  Disco hardware verificato: \(link.wholeDiskIDs.sorted().joined(separator: ", "))")

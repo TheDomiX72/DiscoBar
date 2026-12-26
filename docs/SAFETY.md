@@ -1,6 +1,6 @@
 # Safety: why ejection is disabled
 
-DiscoBar cannot eject or unmount a disk. This is deliberate, and it applies to every build, including production.
+DiscoBar cannot eject or unmount a disk. This is deliberate, and it applies to every build, including release.
 
 This page explains what could go wrong, what blocks it today, and what has to be true before that can change.
 
@@ -23,7 +23,7 @@ So the rule is: **when DiscoBar does not know, it must refuse.**
 
 | Barrier | Where |
 |---|---|
-| The build is LAB unless production is requested at compile time | `Support.swift` |
+| The build is read-only unless a release is requested at compile time | `Support.swift` |
 | `runtimeCertified` is `false` | `UnmountAuthorizationPolicy.swift` |
 | `identityVerified` and `fullPhysicalInventoryVerified` are passed as `false` | `MenuController.swift` |
 | Eject buttons are hidden and the bulk command is disabled | `VolumeRowView.swift`, `MenuController.swift` |

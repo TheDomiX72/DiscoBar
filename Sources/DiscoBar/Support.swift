@@ -4,8 +4,9 @@ import Foundation
 private let isItalian = (Locale.preferredLanguages.first ?? "en").hasPrefix("it")
 func tr(_ it: String, _ en: String) -> String { isItalian ? it : en }
 
-// MARK: - LAB / produzione
-// Il LAB è compile-time: un Info.plist alterato da solo non può abilitare le azioni rischiose.
+// MARK: - Build predefinita / release
+// `isLab` è vero nella build predefinita, in sola lettura. È deciso in compilazione:
+// un Info.plist alterato da solo non può abilitare le azioni rischiose.
 enum AppMode {
     static let isLab: Bool = {
         #if DISCOBAR_PRODUCTION

@@ -16,7 +16,7 @@ final class MenuController: NSObject, NSMenuDelegate {
     private var iconCache: [String: NSImage] = [:]
     private var rowViews: [String: VolumeRowView] = [:]   // righe dei volumi nel menu corrente
     private var shownLayout: [String] = []                // struttura del menu mostrato (id|tipo)
-    private let labTitle = "DiscoBar LAB · " + tr("sola lettura", "read-only")
+    private let readOnlyTitle = "DiscoBar · " + tr("sola lettura", "read-only")
 
     deinit {
         resourceMonitor.stop()
@@ -32,7 +32,7 @@ final class MenuController: NSObject, NSMenuDelegate {
         statusItem.menu = menu
         statusItem.button?.image = NSImage(systemSymbolName: "internaldrive", accessibilityDescription: "DiscoBar")
         statusItem.button?.imagePosition = .imageLeading
-        if AppMode.isLab { statusItem.button?.toolTip = labTitle }
+        if AppMode.isLab { statusItem.button?.toolTip = readOnlyTitle }
 
         // Aggiornamento a eventi: nessun polling per mount/unmount/rinomina/risveglio.
         let nc = NSWorkspace.shared.notificationCenter
@@ -120,8 +120,8 @@ final class MenuController: NSObject, NSMenuDelegate {
     private func updateTitle() {
         guard let button = statusItem.button else { return }
         guard let v = titleVolume else {
-            button.attributedTitle = NSAttributedString(string: AppMode.isLab ? " LAB" : "")
-            button.toolTip = AppMode.isLab ? "DiscoBar LAB · " + tr("nessun volume", "no volumes") : nil
+            button.attributedTitle = NSAttributedString(string: "")
+            button.toolTip = AppMode.isLab ? "DiscoBar · " + tr("nessun volume", "no volumes") : nil
             return
         }
         var attrs: [NSAttributedString.Key: Any] = [
@@ -129,8 +129,8 @@ final class MenuController: NSObject, NSMenuDelegate {
         ]
         if v.isLow { attrs[.foregroundColor] = NSColor.systemRed }
         button.attributedTitle = NSAttributedString(
-            string: (AppMode.isLab ? " LAB · " : " ") + Fmt.bytes(v.free), attributes: attrs)
-        button.toolTip = (AppMode.isLab ? labTitle + "\n" : "") + tooltip(v)
+            string: " " + Fmt.bytes(v.free), attributes: attrs)
+        button.toolTip = (AppMode.isLab ? readOnlyTitle + "\n" : "") + tooltip(v)
     }
 
     private func tooltip(_ v: VolumeInfo) -> String {
@@ -165,7 +165,7 @@ final class MenuController: NSObject, NSMenuDelegate {
         menu.removeAllItems()
         rowViews.removeAll()
         if AppMode.isLab {
-            menu.addItem(header(labTitle))
+            menu.addItem(header(readOnlyTitle))
             menu.addItem(.separator())
         }
         shownLayout = layout(volumes)
@@ -261,7 +261,7 @@ final class MenuController: NSObject, NSMenuDelegate {
         let notif = makeItem(tr("Notifiche", "Notifications"), #selector(toggleNotifications))
         if unavailable {
             notif.isEnabled = false
-            notif.toolTip = tr("Non disponibile nel laboratorio", "Unavailable in the lab")
+            notif.toolTip = tr("Non disponibile in questa versione", "Unavailable in this build")
         } else {
             notif.state = Settings.notificationsEnabled ? .on : .off
         }
@@ -270,7 +270,7 @@ final class MenuController: NSObject, NSMenuDelegate {
         let login = makeItem(tr("Apri al login", "Launch at Login"), #selector(toggleLogin))
         if unavailable {
             login.isEnabled = false
-            login.toolTip = tr("Non disponibile nel laboratorio", "Unavailable in the lab")
+            login.toolTip = tr("Non disponibile in questa versione", "Unavailable in this build")
         } else {
             let status = SMAppService.mainApp.status
             login.state = status == .enabled ? .on : .off
@@ -443,8 +443,8 @@ final class MenuController: NSObject, NSMenuDelegate {
     /// Smonta (ed eventualmente espelle l'intero disco). Il completamento arriva sempre sul main thread.
     private func unmount(_ v: VolumeInfo, wholeDisk: Bool, completion: @escaping (Error?) -> Void) {
         guard !AppMode.isLab else {
-            completion(NSError(domain: "DiscoBar.LAB", code: 1,
-                               userInfo: [NSLocalizedDescriptionKey: tr("Espulsione disabilitata nel LAB", "Ejection disabled in the LAB build")]))
+            completion(NSError(domain: "DiscoBar.ReadOnly", code: 1,
+                               userInfo: [NSLocalizedDescriptionKey: tr("Espulsione disabilitata in questa versione", "Ejection disabled in this build")]))
             return
         }
         // Fail closed in *every* build, including accidental DISCOBAR_PRODUCTION:

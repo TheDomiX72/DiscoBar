@@ -12,7 +12,7 @@ Version numbers follow `MAJOR.MINOR.PATCH`. No version has been published as a d
 - `tmutil` and `diskutil` are stopped if they take longer than 4 seconds.
 
 ### Added
-- LAB build: read-only, separate from production, and the default.
+- Read-only default build, separate from the release build: its own folder, identifier and settings.
 - DiscoBar's own CPU, memory and uptime at the bottom of the menu.
 - Read-only scripts to inspect disks, partitions and APFS containers.
 - Privacy manifest, plus a signing and notarization script that has not been tested yet.
@@ -25,7 +25,7 @@ Version numbers follow `MAJOR.MINOR.PATCH`. No version has been published as a d
 ### Fixed
 - A long disk name ends with "…" and no longer hides the Time Machine and read-only labels.
 - Free space is aligned to the right.
-- The LAB build shows notifications and launch at login as unavailable.
+- The default build shows notifications and launch at login as unavailable.
 - Menu bar tooltips follow the system language.
 
 ## 1.1.0 – October 2026

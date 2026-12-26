@@ -1,4 +1,4 @@
-/// Ultima barriera prima di qualunque smontaggio nel codice LAB.
+/// Ultima barriera prima di qualunque smontaggio.
 /// La certificazione runtime è volutamente false finché l'inventario fisico,
 /// compresi i volumi non montati, non sarà verificato.
 enum UnmountAuthorizationPolicy {

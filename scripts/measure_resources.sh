@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sola lettura: misura CPU/RSS del processo DiscoBar LAB, senza toccare dischi.
+# Sola lettura: misura CPU/RSS della build predefinita di DiscoBar, senza toccare dischi.
 set -euo pipefail
 
 if [[ "$(/usr/bin/uname -s)" != "Darwin" ]]; then
@@ -9,17 +9,18 @@ fi
 
 printf '\n\n'
 printf '      |\n      |\n      |\n      |\n      V\n'
-printf '\n=== DISCOBAR LAB | PROFILO CPU/RAM | SOLA LETTURA ===\n'
+printf '\n=== DISCOBAR | PROFILO CPU/RAM | SOLA LETTURA ===\n'
 printf 'Durata: circa 60 secondi; 7 letture a distanza di 10 secondi.\n'
-printf 'Durante la misura lascia il menu LAB chiuso e non scollegare dischi.\n'
+printf 'Durante la misura lascia chiuso il menu di DiscoBar e non scollegare dischi.\n'
 
-pid_list="$(/usr/bin/pgrep -f '/DiscoBar-LAB[.]app/Contents/MacOS/DiscoBar' || true)"
+# Solo build/DiscoBar.app: non la release né una copia installata in /Applications.
+pid_list="$(/usr/bin/pgrep -f '/build/DiscoBar[.]app/Contents/MacOS/DiscoBar' || true)"
 if [[ -z "$pid_list" ]]; then
-  printf '\nProcesso LAB non trovato: apri build/DiscoBar-LAB.app e riprova.\n' >&2
+  printf '\nProcesso non trovato: apri build/DiscoBar.app e riprova.\n' >&2
   exit 3
 fi
 if [[ "$pid_list" == *$'\n'* ]]; then
-  printf '\nTrovate piu istanze del LAB: diagnostica interrotta per evitare confusione.\n' >&2
+  printf '\nTrovate piu istanze di DiscoBar: diagnostica interrotta per evitare confusione.\n' >&2
   exit 3
 fi
 pid="$pid_list"

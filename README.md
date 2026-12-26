@@ -6,14 +6,14 @@ See the free space of every disk connected to your Mac, right from the menu bar.
 
 English · [Italiano](README.it.md)
 
-> **Disk ejection is disabled.** It stays off in every build, production included, until DiscoBar can prove which physical disk it is about to touch. [Why, and what is missing](docs/SAFETY.md). Help is welcome.
+> **Disk ejection is disabled.** It stays off in every build, release included, until DiscoBar can prove which physical disk it is about to touch. [Why, and what is missing](docs/SAFETY.md). Help is welcome.
 
-<p align="center"><img src="docs/menu-en.png" width="408" alt="DiscoBar LAB menu with five sample disks, grouped as local, external and network. Backup is labelled Time Machine, Travel is shown in red with 4% free, and Eject All External Disks is greyed out."></p>
-<p align="center"><em>DiscoBar LAB with sample disks: names and sizes are invented.</em></p>
+<p align="center"><img src="docs/menu-en.png" width="408" alt="DiscoBar menu with five sample disks, grouped as local, external and network. Backup is labelled Time Machine, Travel is shown in red with 4% free, and Eject All External Disks is greyed out."></p>
+<p align="center"><em>DiscoBar with sample disks: names and sizes are invented.</em></p>
 
 ## Status
 
-DiscoBar is a work in progress. There is no app to download yet: you build it from source. The default build is called **DiscoBar LAB** and is read-only.
+DiscoBar is a work in progress. There is no app to download yet: you build it from source. The default build is read-only.
 
 ## What it does
 
@@ -34,17 +34,20 @@ You need macOS 13 or later and Apple's Command Line Tools with Swift 5.9 or late
 ```bash
 ./scripts/test_static.sh
 ./scripts/build_app.sh
-open build/DiscoBar-LAB.app
+open build/DiscoBar.app
 ```
 
-DiscoBar LAB runs from the `build` folder and does not need to be in `/Applications`. To close it, choose **Quit** from its menu.
+DiscoBar runs from the `build` folder and does not need to be in `/Applications`. To close it, choose **Quit** from its menu.
 
-| | LAB (default) | Production (`LAB_MODE=0`) |
+| | Default (read-only) | Release (`DISCOBAR_RELEASE=1`) |
 |---|---|---|
 | Ejection | Disabled | Disabled |
 | Low-space notifications | Disabled | Enabled, never tested |
 | Launch at login | Disabled | Enabled, never tested |
 | Signature | Ad hoc, for your own Mac | Needs a Developer ID certificate |
+| App | `build/DiscoBar.app` | `build/release/DiscoBar.app` |
+
+The two builds do not share settings. The default one says "read-only" at the top of its menu.
 
 ## How to use it
 
@@ -58,9 +61,9 @@ DiscoBar LAB runs from the `build` folder and does not need to be in `/Applicati
 
 ## Known limitations
 
-- **Ejection is disabled**, in the production build too. The menu item is visible but greyed out.
-- **Notifications have never been tested.** The LAB build switches them off in code.
-- **The production build has never been tested**, only type-checked.
+- **Ejection is disabled**, in the release build too. The menu item is visible but greyed out.
+- **Notifications have never been tested.** The default build switches them off in code.
+- **The release build has never been tested**, only type-checked.
 - **The 15 XCTest tests have never been run.** They need the full Xcode. The checks in `test_static.sh` do run, but they cover the decision logic, not the menu or the disk scanner.
 - **Tested on one Mac only**, with Apple Silicon. Intel Macs and other macOS versions are untested.
 - **No signed or notarized app is available.**

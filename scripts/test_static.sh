@@ -8,7 +8,7 @@ for script in scripts/*.sh; do
   bash -n "$script"
 done
 swiftc -frontend -parse Sources/DiscoBar/*.swift
-# Fail closed: production privileges must require an explicit compiler switch.
+# Fail closed: release privileges must require an explicit compiler switch.
 grep -q '#if DISCOBAR_PRODUCTION' Sources/DiscoBar/Support.swift
 grep -q 'guard !AppMode.isLab' Sources/DiscoBar/MenuController.swift
 grep -q 'static let runtimeCertified = false' Sources/DiscoBar/UnmountAuthorizationPolicy.swift
@@ -54,10 +54,13 @@ if grep -E 'diskutil|unmountVolume|tmutil' Sources/DiscoBar/ResourceFooter.swift
 fi
 if [[ -e Sources/DiscoBar/ResourceMonitorWindow.swift ]] ||
    grep -Fq 'showResourceMonitor' Sources/DiscoBar/MenuController.swift; then
-  echo 'Separate resource window must not be present in single-menu LAB' >&2
+  echo 'Separate resource window must not be present in the single-menu app' >&2
   exit 1
 fi
-grep -q 'LAB_MODE="${LAB_MODE:-1}"' scripts/build_app.sh
+# The default build is read-only and keeps its own identifier and folder.
+grep -Fq 'DISCOBAR_RELEASE="${DISCOBAR_RELEASE:-0}"' scripts/build_app.sh
+grep -Fq 'Set :CFBundleIdentifier io.github.thedomix72.discobar.readonly' scripts/build_app.sh
+grep -Fq 'OUT="build/release"' scripts/build_app.sh
 TMPDIR="$(mktemp -d)"
 trap 'rm -rf "$TMPDIR"' EXIT
 swiftc Sources/DiscoBar/DiskSpacePolicy.swift Sources/DiscoBar/EjectionSafetyPolicy.swift Sources/DiscoBar/PhysicalEjectionPolicy.swift Sources/DiscoBar/APFSPhysicalStorePolicy.swift Sources/DiscoBar/PhysicalStoreParentPolicy.swift Sources/DiscoBar/DiskPartitionInventoryPolicy.swift Sources/DiscoBar/APFSRolePolicy.swift Sources/DiscoBar/UnmountAuthorizationPolicy.swift Sources/DiscoBar/ProcessResourceSample.swift Sources/DiscoBar/ResourceHealthPolicy.swift Sources/DiscoBar/APFSContainerTopologyPolicy.swift Tests/smoke/main.swift -o "$TMPDIR/policy-tests"

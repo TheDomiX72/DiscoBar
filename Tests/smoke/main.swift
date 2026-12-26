@@ -167,7 +167,7 @@ func simulatedUnmount(_ lab: Bool = false, _ ejectable: Bool = true,
         fullPhysicalInventoryVerified: complete, certified: certified)
 }
 check(!simulatedUnmount(false,true,false,true,true,true,false), "unmount runtime uncertified denied")
-check(!simulatedUnmount(true), "unmount LAB denied")
+check(!simulatedUnmount(true), "unmount read-only build denied")
 check(!simulatedUnmount(false,false), "unmount non ejectable denied")
 check(!simulatedUnmount(false,true,true), "unmount protected target denied")
 check(!simulatedUnmount(false,true,false,false,false), "unmount unknown identity denied")
@@ -178,7 +178,7 @@ check(!UnmountAuthorizationPolicy.permitsUnmount(
     isLab: false, isEjectable: true, isProtected: false, wholeDisk: false,
     identityVerified: true, fullPhysicalInventoryVerified: true), "unmount default denied")
 check(!simulatedUnmount(false,true,true,true,true,true), "unmount protected whole disk denied")
-check(!simulatedUnmount(true,true,false,false,true,true), "unmount LAB single volume denied")
+check(!simulatedUnmount(true,true,false,false,true,true), "unmount read-only build single volume denied")
 
 
 let measured = ProcessResourceSample.parse("1 |   0,0 48592 00:03")
