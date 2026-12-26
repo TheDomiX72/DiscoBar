@@ -8,6 +8,9 @@ Lo spazio libero di tutti i dischi collegati al Mac, nella barra dei menu.
 
 > **L'espulsione dei dischi è disabilitata.** Resta spenta in ogni build, compresa quella di produzione, finché DiscoBar non potrà dimostrare quale disco fisico sta per toccare. [Perché, e che cosa manca](docs/SAFETY.md) (in inglese). Ogni aiuto è benvenuto.
 
+<p align="center"><img src="docs/menu-it.png" width="408" alt="Menu di DiscoBar LAB con cinque dischi di esempio, divisi in locali, esterni e di rete. Backup ha l'etichetta Time Machine, Viaggi è in rosso con il 4% libero e la voce Espelli tutti i dischi esterni è disattivata."></p>
+<p align="center"><em>DiscoBar LAB con dischi di esempio: nomi e dimensioni sono inventati.</em></p>
+
 ## Stato
 
 DiscoBar è in sviluppo. Non c'è ancora un'app da scaricare: si compila dai sorgenti. La build predefinita si chiama **DiscoBar LAB** ed è in sola lettura.

@@ -8,6 +8,9 @@ English · [Italiano](README.it.md)
 
 > **Disk ejection is disabled.** It stays off in every build, production included, until DiscoBar can prove which physical disk it is about to touch. [Why, and what is missing](docs/SAFETY.md). Help is welcome.
 
+<p align="center"><img src="docs/menu-en.png" width="408" alt="DiscoBar LAB menu with five sample disks, grouped as local, external and network. Backup is labelled Time Machine, Travel is shown in red with 4% free, and Eject All External Disks is greyed out."></p>
+<p align="center"><em>DiscoBar LAB with sample disks: names and sizes are invented.</em></p>
+
 ## Status
 
 DiscoBar is a work in progress. There is no app to download yet: you build it from source. The default build is called **DiscoBar LAB** and is read-only.
