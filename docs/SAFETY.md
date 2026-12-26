@@ -63,11 +63,12 @@ A volume is protected if `tmutil` lists it as a destination, if it has an APFS b
 | APFS with an unrecognized role, or missing from the report | Unknown |
 | HFS+, mounted, without `Backups.backupdb` | Not protected |
 | HFS+, not mounted or not readable | Unknown |
-| exFAT, FAT, NTFS, optical | Not protected |
+| Mounted, with any other format: exFAT, FAT, NTFS, ext4, optical, third-party drivers | Not protected: on local disks Time Machine only uses APFS, HFS+ and Xsan |
 | Unmounted EFI, Windows and Linux partitions, tracks of a CD | Not protected: they cannot be a Time Machine destination |
 | Network share with the same name as a Time Machine destination | Protected, on any server name |
 | Other network shares | Not protected |
-| Unrecognized file system or partition type | Unknown |
+| Xsan, or a mounted volume whose format cannot be read | Unknown |
+| Partition not mounted, of an unrecognized type | Unknown |
 
 If `tmutil` cannot be read, nothing can be ejected.
 
@@ -91,7 +92,7 @@ These requirements were written when ejection was disabled. The last column says
 | S5 | Permission is an object that only a verified inventory can create | Done: `EjectionPlan` |
 | S6 | The inventory is complete, and anything unclassified blocks the operation | Done, for the chosen disk only. Another disk's problems do not matter |
 | S7 | An unmounted network Time Machine destination must be protected | Done by share name, instead of blocking every network volume |
-| S8 | Failure cases are tested along the whole path | Done with invented disks. **Not yet tried on real disks** |
+| S8 | Failure cases are tested along the whole path | Done with invented disks, and tried on disk images. **Not yet tried on physical disks** |
 
 ## Testing on real disks
 

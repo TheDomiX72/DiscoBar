@@ -8,7 +8,7 @@ Lo spazio libero di tutti i dischi collegati al Mac, nella barra dei menu.
 
 > **L'espulsione è prudente per scelta.** DiscoBar controlla che cosa contiene il disco fisico subito prima di agire, non forza mai e non espelle mai un disco che contiene anche un backup di Time Machine. Quando non riesce a controllare, rifiuta e spiega perché. [Come decide](docs/SAFETY.md) (in inglese).
 >
-> Finora è stata provata solo con dischi inventati, non con dischi reali.
+> Finora è stata provata su immagini disco create apposta, non su dischi fisici.
 
 <p align="center"><img src="docs/menu-it.png" width="408" alt="Menu di DiscoBar con cinque dischi di esempio, divisi in locali, esterni e di rete. Backup ha l'etichetta Time Machine, Viaggi è in rosso con il 4% libero. I dischi esterni e di rete hanno il pulsante di espulsione, tranne Backup."></p>
 <p align="center"><em>DiscoBar con dischi di esempio: nomi e dimensioni sono inventati.</em></p>
@@ -67,14 +67,14 @@ Le due build non condividono le impostazioni.
 
 ## Limiti noti
 
-- **L'espulsione non è ancora stata provata su dischi reali.** I controlli sono provati solo con dischi inventati.
-- **Alcuni dischi vengono rifiutati di proposito**: volumi RAID e Fusion, formati che DiscoBar non riconosce (per esempio NTFS con un driver di terze parti) e dischi con una partizione HFS+ non montata. Per questi si usa il Finder.
+- **L'espulsione non è ancora stata provata su dischi fisici e volumi di rete.** È stata provata su immagini disco APFS, HFS+ ed exFAT create apposta.
+- **Alcuni dischi vengono rifiutati di proposito**: volumi RAID, Fusion e Xsan, e dischi con una partizione non montata che è HFS+ o di tipo sconosciuto. Per questi si usa il Finder.
 - **Le notifiche non sono mai state provate.** La build predefinita le disattiva nel codice.
 - **La release non è mai stata provata**: ne è stato controllato solo il codice, senza avviarla.
 - **I 15 test XCTest non sono mai stati eseguiti.** Richiedono Xcode completo. I controlli di `test_static.sh` vengono eseguiti, ma riguardano la logica di decisione, non il menu né la lettura dei dischi.
 - **Provata su un solo Mac**, con Apple Silicon. Mac Intel e altre versioni di macOS non sono stati provati.
 - **Non esiste un'app firmata o notarizzata.**
-- **Il riconoscimento di Time Machine è stato verificato su dischi reali solo con volumi APFS e ottici.** HFS+, exFAT, immagini disco e volumi di rete sono coperti solo dai controlli automatici.
+- **Il riconoscimento di Time Machine è stato verificato su volumi reali APFS e ottici, e su immagini disco APFS, HFS+ ed exFAT.** Dischi fisici HFS+ ed exFAT, altri formati come ext4 e volumi di rete sono coperti solo dai controlli automatici.
 - **Due dischi clonati non si possono espellere finché sono collegati entrambi.** Due volumi con lo stesso UUID sono elencati separatamente, ma DiscoBar rifiuta di espellerli.
 - **L'accessibilità non è verificata.** Le righe dei dischi rispondono al mouse; VoiceOver e uso da tastiera non sono stati controllati.
 - **L'uso prolungato non è stato misurato.** La memoria si è stabilizzata a circa 76 MiB in una prova di 15 minuti.

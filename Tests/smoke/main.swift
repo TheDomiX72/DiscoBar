@@ -412,7 +412,12 @@ check(["exfat", "msdos", "ntfs", "ExFAT"].allSatisfy { protection($0) == .notPro
 check(["udf", "cd9660"].allSatisfy { protection($0) == .notProtected && protection($0, roles: nil) == .notProtected },
       "tm optical file systems not protected")
 check(protection("exfat", destinations: nil) == .unknown, "tm exFAT unknown when tmutil fails")
-check(protection(nil) == .unknown && protection("ufsd_NTFS") == .unknown, "tm unrecognized file system unknown")
+check(["ufsd_NTFS", "ext4", "fuse-t", "tuxera_ntfs"].allSatisfy { protection($0) == .notProtected }, "tm other mounted formats not protected")
+check(protection("ufsd_NTFS", destinations: ["/Volumes/Esempio"]) == .protected, "tm other format listed by tmutil protected")
+check(protection("ufsd_NTFS", destinations: nil) == .unknown, "tm other format unknown when tmutil fails")
+check(protection(nil) == .unknown && protection("") == .unknown, "tm missing format unknown")
+check(["acfs", "ACFS", "Xsan"].allSatisfy { protection($0) == .unknown }, "tm Xsan unknown")
+check(["ufsd_HFS", "apfs2"].allSatisfy { protection($0, backupFolder: false) == .unknown }, "tm unseen variant of a backup format unknown")
 
 // Immagini disco: valgono le regole del loro file system.
 check(protection("apfs", bsd: "disk9s1", roles: ["disk9s1": .noSpecificRole]) == .notProtected, "tm APFS disk image not protected")

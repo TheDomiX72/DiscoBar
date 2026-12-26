@@ -245,8 +245,22 @@ private func testTimeMachine() {
           "eject unknown role blocked")
     check(FakeMac(usb(foto, .init(id: "disk6s3", name: "X", roles: 7))).refusal("/Volumes/Foto") == .unverified(volume: "X", .unrecognizedRole),
           "eject unreadable role blocked")
-    check(FakeMac(plain("Windows_NTFS", "ufsd_NTFS")).refusal("/Volumes/Foto") == .unverified(volume: "Foto", .unrecognizedFormat("ufsd_NTFS")),
-          "eject unknown file system blocked with its name")
+    check(FakeMac(plain("Apple_Xsan", "acfs")).refusal("/Volumes/Foto") == .unverified(volume: "Foto", .unrecognizedFormat("acfs")),
+          "eject Xsan volume blocked with its name")
+    check(FakeMac(plain("Windows_NTFS", "")).refusal("/Volumes/Foto") == .unverified(volume: "Foto", .unrecognizedFormat("")),
+          "eject volume without a readable format blocked")
+    // Altri formati montati: Time Machine non può usarli, qualunque sia il tipo della partizione.
+    let thirdParty = FakeMac(plain("Windows_NTFS", "ufsd_NTFS"))
+    check(thirdParty.allows("/Volumes/Foto") && FakeMac(plain("Linux Filesystem", "ext4")).allows("/Volumes/Foto")
+        && FakeMac(plain("tipo-mai-visto", "ext4")).allows("/Volumes/Foto"), "eject third-party NTFS and ext4 allowed")
+    thirdParty.destinations = ["Destinations": [["Kind": "Local", "MountPoint": "/Volumes/Foto"]]]
+    check(thirdParty.refusal("/Volumes/Foto") == .timeMachine(volume: "Foto"), "eject third-party format listed by tmutil blocked")
+    thirdParty.failing = ["timeMachine"]
+    check(thirdParty.refusal("/Volumes/Foto") == .timeMachineUnreadable, "eject third-party format blocked when tmutil fails")
+    check(FakeMac(plain("tipo-mai-visto", "ext4", disk: "disk7", name: "Altro", uuid: "A", mounted: false), usb(foto)).allows("/Volumes/Foto")
+        && FakeMac(usb(foto, extra: [.init(id: "disk5s3", content: "tipo-mai-visto", name: "Altro", mount: "/Volumes/Altro", type: "ext4")])).allows("/Volumes/Foto")
+        && !FakeMac(usb(foto, extra: [.init(id: "disk5s3", content: "tipo-mai-visto", name: "Altro")])).allows("/Volumes/Foto"),
+          "eject unknown partition type blocks its own disk only while not mounted")
     check(FakeMac(usb(foto, extra: [.init(id: "disk5s3", content: "Apple_CoreStorage")])).refusal("/Volumes/Foto")
         == .unverified(volume: "disk5s3", .unrecognizedFormat("Apple_CoreStorage")), "eject unknown partition type blocked")
 }

@@ -61,11 +61,9 @@ struct TimeMachineDestinations: Equatable {
 }
 
 enum APFSRolePolicy {
-    /// File system che Time Machine non usa come destinazione locale.
-    /// HFS+ manca di proposito: può contenere un backup e va controllato a parte.
-    private static let fileSystemsWithoutBackups: Set<String> = [
-        "exfat", "msdos", "ntfs", "cd9660", "udf", "cddafs"
-    ]
+    /// I soli formati che Time Machine usa come destinazione locale (Xsan si chiama "acfs").
+    /// Un volume montato con un altro formato non può contenere un suo backup.
+    private static let formatsWithBackups = ["apfs", "hfs", "acfs", "xsan"]
 
     /// Un riconoscimento da tmutil resta valido anche se diskutil non è disponibile;
     /// viceversa il ruolo APFS Backup/Sidecar prevale sull'assenza da tmutil.
@@ -89,7 +87,7 @@ enum APFSRolePolicy {
         guard let destinations else { return .unknown }
         if isNetwork { return networkProtection(source: networkSource, destinations: destinations.networkURLs) }
 
-        guard let fileSystem = fileSystem?.lowercased() else { return .unknown }
+        guard let fileSystem = fileSystem?.lowercased(), !fileSystem.isEmpty else { return .unknown }
         if fileSystem == "apfs" {
             guard let bsdName, let roles, let role = role(of: bsdName, in: roles),
                   role != .unknown else { return .unknown }
@@ -97,7 +95,8 @@ enum APFSRolePolicy {
         }
         // Un backup HFS+ è sempre in "Backups.backupdb": se la cartella non c'è, è un disco normale.
         if fileSystem == "hfs" { return hasBackupFolder == false ? .notProtected : .unknown }
-        return fileSystemsWithoutBackups.contains(fileSystem) ? .notProtected : .unknown
+        // "contains" e non "==": una variante di quei formati, mai vista prima, resta sconosciuta.
+        return formatsWithBackups.contains(where: fileSystem.contains) ? .unknown : .notProtected
     }
 
     /// Time Machine può montare la condivisione per conto suo, in un altro punto: conta quale condivisione è.

@@ -5,12 +5,12 @@ Version numbers follow `MAJOR.MINOR.PATCH`. No version has been published as a d
 ## 1.1.1 – unreleased
 
 ### Safety
-- Ejection is back, in every build, with new checks described in [SAFETY.md](docs/SAFETY.md). It has not been tried on real disks yet.
+- Ejection is back, in every build, with new checks described in [SAFETY.md](docs/SAFETY.md). So far it has been tried on disk images, not on physical disks.
 - The whole physical disk is checked right before ejecting, unmounted volumes included. One Time Machine volume protects the entire disk.
 - A disk that changed since you chose it, or that shares its identifier with a clone, is not ejected.
 - Ejection is never forced, and every refusal has an explanation.
 - Time Machine status can be protected, not protected or unknown. Unknown blocks ejection like protected.
-- An HFS+ disk without a backup folder is no longer reported as unknown.
+- An HFS+ disk without a backup folder is no longer reported as unknown. Neither is a mounted volume with a format that Time Machine cannot use, such as ext4 or NTFS through a third-party driver.
 - An unmounted network Time Machine destination is recognized by its share name.
 - An unrecognized APFS role affects only its own volume.
 - Time Machine volumes are also recognized by their APFS role, not only through `tmutil`.
